@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Environment" path="res://world/environment/torchlit_catacomb_environment.tres" id="1_5pya8"]
+
+[node name="TorchlitCatacombLighting" type="Node3D" unique_id=1458300782]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1951168639]
+environment = ExtResource("1_5pya8")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="." unique_id=542343481]
+transform = Transform3D(0.8480481, 0.3938068, -0.35458517, 0, 0.66913056, 0.74314487, 0.52991927, -0.63022256, 0.5674549, 0, 0, 0)
+light_color = Color(0.8509804, 0.63529414, 0.38431373, 1)
+light_energy = 0.46
+shadow_enabled = true
+shadow_blur = 1.6
+directional_shadow_max_distance = 80.0
+
+[node name="RimFillLight" type="DirectionalLight3D" parent="." unique_id=2050402164]
+transform = Transform3D(-0.81915206, -0.24240388, 0.5198368, 0, 0.90630776, 0.42261827, -0.57357645, 0.34618863, -0.74240386, 0, 0, 0)
+light_color = Color(0.34901962, 0.24313726, 0.14901961, 1)
+light_energy = 0.16

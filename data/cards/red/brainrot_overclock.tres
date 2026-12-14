@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"brainrot_overclock"
+title = "Brainrot Overclock"
+rarity = 3
+flavor_text = "No thoughts. Just frame-1 violence."
+special_effect_id = &"brainrot_overclock"
+special_effect_summary = "GAME-BREAKER: Halves Max HP & sets Armor to 0.\n+200% Melee Damage & +100% Attack Speed."

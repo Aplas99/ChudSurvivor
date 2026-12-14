@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"main_character_syndrome"
+title = "Main Character Syndrome"
+rarity = 2
+flavor_text = "Plot armor is mathematically real."
+melee_damage_percent = 0.35
+crit_chance = 0.35
+crit_damage_percent = 0.75
+max_mana_flat = 30.0

@@ -1,0 +1,24 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dhm5rgmbm4vxk"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_dakmc"]
+seed = 213
+frequency = 0.1
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_kosn7"]
+width = 128
+height = 128
+noise = SubResource("FastNoiseLite_dakmc")
+seamless = true
+as_normal_map = true
+bump_strength = 3.5
+
+[resource]
+albedo_color = Color(0.4117647, 0.3137255, 0.20392157, 1)
+metallic = 0.02
+roughness = 0.82
+normal_enabled = true
+normal_scale = 0.52
+normal_texture = SubResource("NoiseTexture2D_kosn7")
+uv1_scale = Vector3(0.75, 0.75, 0.75)
+uv1_triplanar = true

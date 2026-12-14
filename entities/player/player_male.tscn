@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://entities/player/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/base/Superhero_Male_FullBody.gltf" id="2_body"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/hair/Hair_SimpleParted.gltf" id="3_hair"]
+[ext_resource type="Script" path="res://core/components/rigid_bone_attachment.gd" id="4_attach"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/outfits/Male_Ranger.gltf" id="5_outfit"]
+[ext_resource type="Script" path="res://core/components/character_outfit.gd" id="6_outfit_script"]
+[ext_resource type="PackedScene" path="res://assets/models/weapons/jian.glb" id="7_weapon"]
+[ext_resource type="Script" path="res://core/components/hand_grip.gd" id="8_grip"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/Locomotion.res" id="9_loco"]
+[ext_resource type="AnimationLibrary" path="res://assets/animations/UAL2_Standard.glb" id="10_ual2"]
+[ext_resource type="Script" path="res://core/components/hitbox_component.gd" id="11_hitbox"]
+[ext_resource type="Script" path="res://core/components/hurtbox_component.gd" id="12_hurtbox"]
+[ext_resource type="Script" path="res://core/components/health_component.gd" id="13_health"]
+[ext_resource type="Script" path="res://core/components/mana_component.gd" id="14_mana"]
+[ext_resource type="Script" path="res://core/components/hit_flash_component.gd" id="15_flash"]
+[ext_resource type="Script" path="res://entities/player/defense_controller.gd" id="16_defense"]
+[ext_resource type="Script" path="res://core/components/experience_component.gd" id="17_xp"]
+[ext_resource type="Script" path="res://core/components/card_loadout_component.gd" id="18_cards"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.35
+height = 1.7
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
+size = Vector3(1.6, 1.2, 1.5)
+
+[node name="PlayerMale" type="CharacterBody3D" groups=["player"]]
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="ModelPivot" type="Node3D" parent="."]
+
+[node name="Superhero_Male_FullBody" parent="ModelPivot" instance=ExtResource("2_body")]
+
+[node name="Hair_SimpleParted" parent="ModelPivot" instance=ExtResource("3_hair")]
+script = ExtResource("4_attach")
+
+[node name="Male_Ranger" parent="ModelPivot" node_paths=PackedStringArray("target_skeleton", "hair") instance=ExtResource("5_outfit")]
+script = ExtResource("6_outfit_script")
+target_skeleton = NodePath("../Superhero_Male_FullBody/Armature/GeneralSkeleton")
+body_mesh_name = &"SuperHero_Male"
+hood_part = &"Male_Ranger_Head_Hood"
+hair = NodePath("../Hair_SimpleParted")
+
+[node name="RightHandSocket" type="BoneAttachment3D" parent="ModelPivot"]
+bone_name = "RightHand"
+use_external_skeleton = true
+external_skeleton = NodePath("../Superhero_Male_FullBody/Armature/GeneralSkeleton")
+
+[node name="Weapon" parent="ModelPivot/RightHandSocket" instance=ExtResource("7_weapon")]
+script = ExtResource("8_grip")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+root_node = NodePath("../ModelPivot/Superhero_Male_FullBody")
+libraries/Locomotion = ExtResource("9_loco")
+libraries/UAL2 = ExtResource("10_ual2")
+
+[node name="Hitbox" type="Area3D" parent="."]
+collision_layer = 8
+collision_mask = 4
+monitoring = false
+monitorable = false
+script = ExtResource("11_hitbox")
+team = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox"]
+shape = SubResource("BoxShape3D_hitbox")
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+script = ExtResource("12_hurtbox")
+team = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="HealthComponent" type="Node" parent="." node_paths=PackedStringArray("hurtbox")]
+script = ExtResource("13_health")
+hurtbox = NodePath("../Hurtbox")
+
+[node name="ManaComponent" type="Node" parent="."]
+script = ExtResource("14_mana")
+
+[node name="HitFlash" type="Node" parent="." node_paths=PackedStringArray("hurtbox", "target_root")]
+script = ExtResource("15_flash")
+hurtbox = NodePath("../Hurtbox")
+target_root = NodePath("../ModelPivot")
+
+[node name="DefenseController" type="Node" parent="." node_paths=PackedStringArray("hurtbox", "mana", "hit_flash")]
+script = ExtResource("16_defense")
+hurtbox = NodePath("../Hurtbox")
+mana = NodePath("../ManaComponent")
+hit_flash = NodePath("../HitFlash")
+
+[node name="ExperienceComponent" type="Node" parent="."]
+script = ExtResource("17_xp")
+
+[node name="CardLoadout" type="Node" parent="." node_paths=PackedStringArray("health", "mana", "experience")]
+script = ExtResource("18_cards")
+health = NodePath("../HealthComponent")
+mana = NodePath("../ManaComponent")
+experience = NodePath("../ExperienceComponent")

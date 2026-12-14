@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/props/brazier_light.gd" id="1_d70sq"]
+
+[node name="BrazierLight" type="OmniLight3D" unique_id=1173979105]
+light_color = Color(1, 0.56, 0.2, 1)
+light_energy = 2.6
+shadow_enabled = true
+shadow_bias = 0.08
+omni_range = 10.5
+omni_attenuation = 1.4
+script = ExtResource("1_d70sq")

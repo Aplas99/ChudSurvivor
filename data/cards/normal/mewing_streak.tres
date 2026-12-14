@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"mewing_streak"
+title = "Mewing Streak"
+rarity = 0
+flavor_text = "Never break posture. Never break guard."
+armor = 20.0
+max_health_flat = 15.0

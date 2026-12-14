@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"ratio_plus_l"
+title = "L + Ratio"
+rarity = 1
+flavor_text = "Counter their argument and their spine."
+crit_chance = 0.2
+crit_damage_percent = 0.35
+knockback_percent = 0.25

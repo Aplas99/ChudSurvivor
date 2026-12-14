@@ -1,0 +1,393 @@
+{
+  "map_name": "torchlit_catacomb",
+  "theme": "torchlit_catacomb",
+  "cell_size": [2.0, 1.0, 2.0],
+  "set_main_scene": false,
+  "materials": {
+    "floor": {
+      "color": "#7d6040",
+      "roughness": 0.84,
+      "metallic": 0.02,
+      "noise_freq": 0.11,
+      "normal_scale": 0.58,
+      "uv_scale": 0.9
+    },
+    "mortar": {
+      "color": "#241b12",
+      "roughness": 0.96,
+      "metallic": 0.0,
+      "noise_freq": 0.14,
+      "normal_scale": 0.35
+    },
+    "accent": {
+      "color": "#3d2f1f",
+      "roughness": 0.55,
+      "metallic": 0.04,
+      "noise_freq": 0.13,
+      "normal_scale": 0.45
+    },
+    "floor_dark": {
+      "color": "#695034",
+      "roughness": 0.82,
+      "metallic": 0.02,
+      "noise_freq": 0.10,
+      "normal_scale": 0.52
+    },
+    "wall": {
+      "color": "#856441",
+      "roughness": 0.86,
+      "metallic": 0.02,
+      "noise_freq": 0.09,
+      "normal_scale": 0.68,
+      "uv_scale": 0.85
+    },
+    "trim": {
+      "color": "#9c7a52",
+      "roughness": 0.78,
+      "metallic": 0.03,
+      "noise_freq": 0.08,
+      "normal_scale": 0.45
+    },
+    "wood": {
+      "color": "#6e472a",
+      "roughness": 0.84,
+      "metallic": 0.0,
+      "noise_freq": 0.12,
+      "normal_scale": 0.50
+    },
+    "metal": {
+      "color": "#1c1a18",
+      "roughness": 0.48,
+      "metallic": 0.84,
+      "noise_freq": 0.12,
+      "normal_scale": 0.25
+    },
+    "glow": {
+      "color": "#ff881a",
+      "roughness": 0.4,
+      "emission": "#ff7a14",
+      "emission_energy": 4.8,
+      "normal_scale": 0.15
+    },
+    "flame_core": {
+      "color": "#fff0a8",
+      "roughness": 0.2,
+      "emission": "#ffd966",
+      "emission_energy": 6.5,
+      "normal_scale": 0.0
+    },
+    "liquid": {
+      "color": "#1f1b14",
+      "roughness": 0.14,
+      "metallic": 0.12,
+      "noise_freq": 0.06,
+      "normal_scale": 0.14
+    },
+    "void_dark": {
+      "color": "#0b0805",
+      "roughness": 1.0,
+      "metallic": 0.0,
+      "normal_scale": 0.0
+    }
+  },
+  "tiles": [
+    {
+      "name": "floor_cobble",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.16, 0.0], "size": [2.0, 0.24, 2.0] },
+        { "type": "box", "mat": "floor", "pos": [-0.50, -0.02, -0.75], "size": [0.92, 0.044, 0.44] },
+        { "type": "box", "mat": "floor_dark", "pos": [0.50, -0.022, -0.75], "size": [0.92, 0.040, 0.44] },
+        { "type": "box", "mat": "floor_dark", "pos": [-0.74, -0.021, -0.25], "size": [0.46, 0.042, 0.44] },
+        { "type": "box", "mat": "floor", "pos": [0.0, -0.019, -0.25], "size": [0.92, 0.046, 0.44] },
+        { "type": "box", "mat": "floor", "pos": [0.74, -0.022, -0.25], "size": [0.46, 0.040, 0.44] },
+        { "type": "box", "mat": "floor", "pos": [-0.50, -0.021, 0.25], "size": [0.92, 0.042, 0.44] },
+        { "type": "box", "mat": "floor", "pos": [0.50, -0.019, 0.25], "size": [0.92, 0.046, 0.44] },
+        { "type": "box", "mat": "floor", "pos": [-0.74, -0.02, 0.75], "size": [0.46, 0.044, 0.44] },
+        { "type": "box", "mat": "floor_dark", "pos": [0.0, -0.022, 0.75], "size": [0.92, 0.040, 0.44] },
+        { "type": "box", "mat": "floor", "pos": [0.74, -0.02, 0.75], "size": [0.46, 0.044, 0.44] }
+      ],
+      "colliders": [
+        { "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] }
+      ]
+    },
+    {
+      "name": "floor_damp",
+      "template": "floor_accent",
+      "mats": { "slab": "floor", "base": "mortar", "accent": "accent" }
+    },
+    {
+      "name": "floor_threshold",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.16, 0.0], "size": [2.0, 0.24, 2.0] },
+        { "type": "box", "mat": "floor", "pos": [-0.55, -0.02, 0.0], "size": [0.76, 0.04, 1.92] },
+        { "type": "box", "mat": "floor", "pos": [0.55, -0.02, 0.0], "size": [0.76, 0.04, 1.92] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 0.025, 0.0], "size": [0.30, 0.09, 2.0] }
+      ],
+      "colliders": [
+        { "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] }
+      ]
+    },
+    {
+      "name": "floor_grate",
+      "template": "floor_grate",
+      "mats": { "base": "mortar", "trim": "trim", "metal": "metal" }
+    },
+    {
+      "name": "floor_water",
+      "template": "floor_liquid",
+      "solid_collider": false,
+      "mats": { "base": "mortar", "liquid": "liquid" }
+    },
+    {
+      "name": "plank_bridge_water",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.26, 0.0], "size": [2.0, 0.12, 2.0] },
+        { "type": "box", "mat": "liquid", "pos": [0.0, -0.15, 0.0], "size": [2.0, 0.10, 2.0] },
+        { "type": "box", "mat": "wood", "pos": [0.0, -0.04, -0.36], "size": [2.04, 0.09, 0.44], "rot_deg": [0.0, 2.2, 0.0] },
+        { "type": "box", "mat": "wood", "pos": [0.0, -0.035, 0.34], "size": [2.04, 0.09, 0.40], "rot_deg": [0.0, -1.8, 0.0] },
+        { "type": "box", "mat": "wood", "pos": [-0.62, -0.095, 0.0], "size": [0.18, 0.07, 1.32] },
+        { "type": "box", "mat": "wood", "pos": [0.62, -0.095, 0.0], "size": [0.18, 0.07, 1.32] },
+        { "type": "box", "mat": "metal", "pos": [-0.62, 0.012, -0.36], "size": [0.08, 0.02, 0.36] },
+        { "type": "box", "mat": "metal", "pos": [0.62, 0.012, 0.34], "size": [0.08, 0.02, 0.34] }
+      ],
+      "colliders": [
+        { "pos": [0.0, -0.13, 0.0], "size": [2.0, 0.26, 2.0] }
+      ]
+    },
+    {
+      "name": "wall_brick",
+      "template": "wall_solid",
+      "height": 2.45,
+      "mats": { "base": "mortar", "wall": "wall", "trim": "trim" }
+    },
+    {
+      "name": "wall_low_brick",
+      "template": "wall_low",
+      "height": 0.82,
+      "mats": { "base": "mortar", "wall": "wall", "trim": "trim" }
+    },
+    {
+      "name": "wall_torch",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 0.15, 0.0], "size": [2.04, 0.30, 2.04] },
+        { "type": "box", "mat": "wall", "pos": [0.0, 1.28, 0.0], "size": [1.94, 1.95, 1.94] },
+        { "type": "box", "mat": "wall", "pos": [-0.45, 0.85, 0.0], "size": [0.98, 0.44, 2.00] },
+        { "type": "box", "mat": "wall", "pos": [0.45, 1.55, 0.0], "size": [0.98, 0.44, 2.00] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 2.35, 0.0], "size": [2.06, 0.20, 2.06] },
+        { "type": "box", "mat": "metal", "pos": [0.0, 1.32, 1.02], "size": [0.16, 0.36, 0.08] },
+        { "type": "box", "mat": "metal", "pos": [0.0, 1.34, 1.18], "size": [0.08, 0.08, 0.28] },
+        { "type": "cyl", "mat": "wood", "pos": [0.0, 1.54, 1.30], "r_top": 0.075, "r_bot": 0.045, "h": 0.64, "segs": 8, "rot_deg": [26.0, 0.0, 0.0] },
+        { "type": "cyl", "mat": "metal", "pos": [0.0, 1.72, 1.39], "r_top": 0.105, "r_bot": 0.08, "h": 0.12, "segs": 8, "rot_deg": [26.0, 0.0, 0.0] },
+        { "type": "cyl", "mat": "glow", "pos": [0.0, 1.92, 1.45], "r_top": 0.03, "r_bot": 0.13, "h": 0.36, "segs": 8 },
+        { "type": "cyl", "mat": "flame_core", "pos": [0.0, 1.86, 1.44], "r_top": 0.02, "r_bot": 0.075, "h": 0.22, "segs": 8 }
+      ],
+      "colliders": [
+        { "pos": [0.0, 1.08, 0.0], "size": [2.0, 2.73, 2.0] }
+      ]
+    },
+    {
+      "name": "wall_low_torch",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 0.12, 0.0], "size": [2.02, 0.24, 2.02] },
+        { "type": "box", "mat": "wall", "pos": [0.0, 0.45, 0.0], "size": [1.92, 0.44, 1.92] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 0.74, 0.0], "size": [2.04, 0.16, 2.04] },
+        { "type": "box", "mat": "metal", "pos": [0.0, 0.56, -1.02], "size": [0.16, 0.30, 0.08] },
+        { "type": "box", "mat": "metal", "pos": [0.0, 0.60, -1.16], "size": [0.08, 0.08, 0.24] },
+        { "type": "cyl", "mat": "wood", "pos": [0.0, 0.80, -1.27], "r_top": 0.075, "r_bot": 0.045, "h": 0.58, "segs": 8, "rot_deg": [-24.0, 0.0, 0.0] },
+        { "type": "cyl", "mat": "glow", "pos": [0.0, 1.15, -1.39], "r_top": 0.03, "r_bot": 0.125, "h": 0.34, "segs": 8 },
+        { "type": "cyl", "mat": "flame_core", "pos": [0.0, 1.10, -1.38], "r_top": 0.02, "r_bot": 0.07, "h": 0.20, "segs": 8 }
+      ],
+      "colliders": [
+        { "pos": [0.0, 0.27, 0.0], "size": [2.0, 1.10, 2.0] }
+      ]
+    },
+    {
+      "name": "vault_buttress",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 0.15, 0.0], "size": [2.04, 0.30, 2.04] },
+        { "type": "box", "mat": "wall", "pos": [0.0, 1.28, 0.0], "size": [1.96, 1.95, 1.96] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 2.35, 0.0], "size": [2.06, 0.20, 2.06] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 0.18, 1.15], "size": [0.92, 0.36, 0.42] },
+        { "type": "box", "mat": "wall", "pos": [0.0, 1.12, 1.12], "size": [0.76, 1.56, 0.36] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 2.02, 1.26], "size": [0.84, 0.30, 0.64] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 2.32, 1.48], "size": [0.84, 0.28, 0.92] }
+      ],
+      "colliders": [
+        { "pos": [0.0, 1.08, 0.08], "size": [2.0, 2.73, 2.24] }
+      ]
+    },
+    {
+      "name": "vault_archway",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.16, 0.0], "size": [2.0, 0.24, 2.0] },
+        { "type": "box", "mat": "floor_dark", "pos": [0.0, -0.02, 0.0], "size": [1.94, 0.04, 1.94] },
+        { "type": "box", "mat": "trim", "pos": [-0.82, 0.16, 0.0], "size": [0.36, 0.32, 1.72] },
+        { "type": "box", "mat": "trim", "pos": [0.82, 0.16, 0.0], "size": [0.36, 0.32, 1.72] },
+        { "type": "box", "mat": "wall", "pos": [-0.82, 1.05, 0.0], "size": [0.34, 1.48, 1.58] },
+        { "type": "box", "mat": "wall", "pos": [0.82, 1.05, 0.0], "size": [0.34, 1.48, 1.58] },
+        { "type": "box", "mat": "trim", "pos": [-0.66, 1.88, 0.0], "size": [0.56, 0.26, 1.66] },
+        { "type": "box", "mat": "trim", "pos": [0.66, 1.88, 0.0], "size": [0.56, 0.26, 1.66] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 2.18, 0.0], "size": [2.02, 0.32, 1.78] },
+        { "type": "box", "mat": "wall", "pos": [0.0, 2.38, 0.0], "size": [2.04, 0.16, 1.96] }
+      ],
+      "colliders": [
+        { "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] },
+        { "pos": [-0.82, 1.1, 0.0], "size": [0.36, 2.2, 1.72] },
+        { "pos": [0.82, 1.1, 0.0], "size": [0.36, 2.2, 1.72] }
+      ]
+    },
+    {
+      "name": "tunnel_end_portal",
+      "template": "custom",
+      "parts": [
+        { "type": "box", "mat": "mortar", "pos": [0.0, -0.14, 0.0], "size": [2.0, 0.28, 2.0] },
+        { "type": "box", "mat": "wall", "pos": [-0.55, 1.22, 0.0], "size": [0.90, 2.45, 2.0] },
+        { "type": "box", "mat": "void_dark", "pos": [-0.04, 1.02, 0.0], "size": [0.16, 1.90, 1.28] },
+        { "type": "box", "mat": "wall", "pos": [0.42, 1.05, -0.82], "size": [1.14, 2.10, 0.36] },
+        { "type": "box", "mat": "wall", "pos": [0.42, 1.05, 0.82], "size": [1.14, 2.10, 0.36] },
+        { "type": "box", "mat": "trim", "pos": [0.46, 1.86, -0.58], "size": [1.06, 0.26, 0.34] },
+        { "type": "box", "mat": "trim", "pos": [0.46, 1.86, 0.58], "size": [1.06, 0.26, 0.34] },
+        { "type": "box", "mat": "trim", "pos": [0.42, 2.22, 0.0], "size": [1.18, 0.44, 2.04] },
+        { "type": "box", "mat": "trim", "pos": [0.0, 2.38, 0.0], "size": [2.06, 0.18, 2.06] }
+      ],
+      "colliders": [
+        { "pos": [0.0, 1.1, 0.0], "size": [2.0, 2.5, 2.0] }
+      ]
+    },
+    {
+      "name": "wall_pillar",
+      "template": "wall_pillar",
+      "height": 2.45,
+      "mats": { "slab": "floor", "base": "mortar", "wall": "wall", "trim": "trim" }
+    },
+    {
+      "name": "stairs_stone",
+      "template": "stairs",
+      "mats": { "base": "mortar", "wall": "wall", "trim": "trim" }
+    },
+    {
+      "name": "prop_crate",
+      "template": "prop_crate",
+      "mats": { "slab": "floor", "base": "mortar", "wood": "wood", "metal": "metal" }
+    },
+    {
+      "name": "foundation_block",
+      "template": "foundation",
+      "mats": { "wall": "wall", "trim": "trim" }
+    }
+  ],
+  "environment": {
+    "background_color": "#110c07",
+    "ambient_color": "#4f3a24",
+    "ambient_energy": 0.44,
+    "exposure": 1.08,
+    "glow_intensity": 0.80,
+    "fog_enabled": true,
+    "fog_color": "#1a130b",
+    "fog_density": 0.010,
+    "key_light": {
+      "color": "#d9a262",
+      "energy": 0.46,
+      "rotation_deg": [-48.0, -32.0, 0.0]
+    },
+    "fill_light": {
+      "color": "#593e26",
+      "energy": 0.16,
+      "rotation_deg": [-25.0, 145.0, 0.0]
+    }
+  },
+  "camera": {
+    "yaw_deg": 45.0,
+    "pitch_deg": -35.264,
+    "size": 22.0,
+    "center": [0.0, 0.0, 0.0]
+  },
+  "legend": {
+    ".": { "tile": "floor_cobble", "random_rot": true },
+    ",": { "tile": "floor_damp", "random_rot": true },
+    "|": { "tile": "floor_threshold", "rot_deg": 0 },
+    "-": { "tile": "floor_threshold", "rot_deg": 90 },
+    "G": { "tile": "floor_grate" },
+    "W": { "tile": "floor_water" },
+    "~": { "tile": "plank_bridge_water", "rot_deg": 0 },
+    "#": { "tile": "wall_brick" },
+    "=": { "tile": "wall_low_brick" },
+    "P": { "tile": "wall_pillar" },
+    "C": { "tile": "prop_crate" },
+    "D": { "tile": "foundation_block" },
+    "E": { "tile": "tunnel_end_portal", "rot_deg": 0 },
+    "V": { "tile": "vault_buttress", "rot_deg": 0 },
+    "A": { "tile": "vault_archway", "rot_deg": 0 },
+    "H": { "tile": "vault_archway", "rot_deg": 90 },
+    "^": { "tile": "stairs_stone", "rot_deg": 0 },
+    "<": { "tile": "stairs_stone", "rot_deg": 90 },
+    "T": {
+      "tile": "wall_torch",
+      "rot_deg": 0,
+      "light": {
+        "color": "#ffa033",
+        "energy": 3.4,
+        "range": 13.0,
+        "attenuation": 1.30,
+        "offset": [0.0, 2.18, 1.72],
+        "flicker": true
+      }
+    },
+    "R": {
+      "tile": "wall_torch",
+      "rot_deg": 90,
+      "light": {
+        "color": "#ffa033",
+        "energy": 3.3,
+        "range": 12.5,
+        "attenuation": 1.30,
+        "offset": [1.72, 2.18, 0.0],
+        "flicker": true
+      }
+    },
+    "t": {
+      "tile": "wall_low_torch",
+      "rot_deg": 0,
+      "light": {
+        "color": "#ff992b",
+        "energy": 2.9,
+        "range": 11.5,
+        "attenuation": 1.30,
+        "offset": [0.0, 1.48, -1.66],
+        "flicker": true
+      }
+    }
+  },
+  "layers": [
+    {
+      "y": 0,
+      "rows": [
+        "       ####T####T####     ",
+        "       #C.,W...W,.C.#     ",
+        "       R...~...~..P.#     ",
+        "       #.,GWWWWWG.,.#     ",
+        "##T#V##T#AA##T##AA#V##T###",
+        "#C..|....|...WW....|...,C=",
+        "E...|...,|...~~....|.....=",
+        "E...|...,|...~~....|.....=",
+        "#.,.|....|...WW....|...,C=",
+        "==t====t=AA==t==AA====t===",
+        "       #.,..---..,.=      ",
+        "       R.P...G...P.=      ",
+        "       #C.,.....,.C=      ",
+        "       ====t===t====      "
+      ]
+    }
+  ],
+  "player_spawn_cell": [18, 0, 6]
+}

@@ -1,0 +1,219 @@
+class_name CardPool
+extends RefCounted
+
+## Categorized card registry and weighted level-up draft roller.
+## Cards are separated by rarity:
+##   - Normal    (Grey -> Blue)
+##   - Advanced  (Purple -> Black)
+##   - Legendary (Purple -> Gold)
+##   - Red       (Game-Breaking interactions — isolated in its own section)
+
+const DEFAULT_NORMAL_PATHS: PackedStringArray = [
+	"res://data/cards/normal/bone_smashing.tres",
+	"res://data/cards/normal/mewing_streak.tres",
+	"res://data/cards/normal/touch_grass.tres",
+	"res://data/cards/normal/locked_in.tres",
+	"res://data/cards/normal/hydrated_king.tres",
+]
+
+const DEFAULT_ADVANCED_PATHS: PackedStringArray = [
+	"res://data/cards/advanced/sigma_grindset.tres",
+	"res://data/cards/advanced/built_different.tres",
+	"res://data/cards/advanced/ratio_plus_l.tres",
+	"res://data/cards/advanced/raw_milk_bulk.tres",
+]
+
+const DEFAULT_LEGENDARY_PATHS: PackedStringArray = [
+	"res://data/cards/legendary/mogging_aura.tres",
+	"res://data/cards/legendary/ascended_chud.tres",
+	"res://data/cards/legendary/main_character_syndrome.tres",
+]
+
+# --- RED CARDS (Game-Breaking Section) ---
+# Add new game-breaking card .tres paths here (or drop them into res://data/cards/red/).
+const DEFAULT_RED_PATHS: PackedStringArray = [
+	"res://data/cards/red/brainrot_overclock.tres",
+	"res://data/cards/red/infinite_copium.tres",
+]
+
+const RARITY_DIRECTORIES: Dictionary[int, String] = {
+	CardData.Rarity.NORMAL: "res://data/cards/normal",
+	CardData.Rarity.ADVANCED: "res://data/cards/advanced",
+	CardData.Rarity.LEGENDARY: "res://data/cards/legendary",
+	CardData.Rarity.RED: "res://data/cards/red",
+}
+
+var normal_cards: Array[CardData] = []
+var advanced_cards: Array[CardData] = []
+var legendary_cards: Array[CardData] = []
+var red_cards: Array[CardData] = []
+
+## Relative rarity roll weights when drafting cards on level-up.
+var rarity_weights: Dictionary[int, float] = {
+	CardData.Rarity.NORMAL: 58.0,
+	CardData.Rarity.ADVANCED: 26.0,
+	CardData.Rarity.LEGENDARY: 12.0,
+	CardData.Rarity.RED: 4.0,
+}
+
+
+static func create_default() -> CardPool:
+	var pool := CardPool.new()
+	pool.load_default_cards()
+	return pool
+
+
+func load_default_cards() -> void:
+	normal_cards.clear()
+	advanced_cards.clear()
+	legendary_cards.clear()
+	red_cards.clear()
+
+	_load_paths_into(DEFAULT_NORMAL_PATHS, normal_cards)
+	_load_paths_into(DEFAULT_ADVANCED_PATHS, advanced_cards)
+	_load_paths_into(DEFAULT_LEGENDARY_PATHS, legendary_cards)
+	_load_paths_into(DEFAULT_RED_PATHS, red_cards)
+
+	# Also discover any additional .tres cards placed in res://data/cards/<tier>/
+	for rarity_key: int in RARITY_DIRECTORIES:
+		_scan_directory_into(RARITY_DIRECTORIES[rarity_key], get_bucket(rarity_key))
+
+
+func get_bucket(rarity: int) -> Array[CardData]:
+	match rarity:
+		CardData.Rarity.NORMAL:
+			return normal_cards
+		CardData.Rarity.ADVANCED:
+			return advanced_cards
+		CardData.Rarity.LEGENDARY:
+			return legendary_cards
+		CardData.Rarity.RED:
+			return red_cards
+	return normal_cards
+
+
+func get_all_cards() -> Array[CardData]:
+	var all: Array[CardData] = []
+	all.append_array(normal_cards)
+	all.append_array(advanced_cards)
+	all.append_array(legendary_cards)
+	all.append_array(red_cards)
+	return all
+
+
+## Rolls up to `count` distinct eligible cards using weighted rarity selection.
+func roll_draft(
+		count: int = 3,
+		owned_stacks: Dictionary = {},
+		allow_red: bool = true
+) -> Array[CardData]:
+	var chosen: Array[CardData] = []
+	var chosen_ids: Dictionary[StringName, bool] = {}
+
+	for _i in count:
+		var rarity := _roll_available_rarity(owned_stacks, chosen_ids, allow_red)
+		if rarity < 0:
+			break
+		var candidates := _eligible_in_bucket(get_bucket(rarity), owned_stacks, chosen_ids)
+		if candidates.is_empty():
+			break
+		var picked := candidates[randi() % candidates.size()]
+		chosen.append(picked)
+		chosen_ids[_card_key(picked)] = true
+
+	return chosen
+
+
+func _roll_available_rarity(
+		owned_stacks: Dictionary,
+		chosen_ids: Dictionary[StringName, bool],
+		allow_red: bool
+) -> int:
+	var available: Array[int] = []
+	var weights: Array[float] = []
+	var total_weight := 0.0
+
+	for rarity_val: int in [
+		CardData.Rarity.NORMAL,
+		CardData.Rarity.ADVANCED,
+		CardData.Rarity.LEGENDARY,
+		CardData.Rarity.RED,
+	]:
+		if rarity_val == CardData.Rarity.RED and not allow_red:
+			continue
+		var w := float(rarity_weights.get(rarity_val, 0.0))
+		if w <= 0.0:
+			continue
+		if _eligible_in_bucket(get_bucket(rarity_val), owned_stacks, chosen_ids).is_empty():
+			continue
+		available.append(rarity_val)
+		weights.append(w)
+		total_weight += w
+
+	if available.is_empty():
+		return -1
+
+	var roll := randf() * total_weight
+	var accum := 0.0
+	for i in available.size():
+		accum += weights[i]
+		if roll <= accum:
+			return available[i]
+	return available.back()
+
+
+func _eligible_in_bucket(
+		bucket: Array[CardData],
+		owned_stacks: Dictionary,
+		chosen_ids: Dictionary[StringName, bool]
+) -> Array[CardData]:
+	var result: Array[CardData] = []
+	for card in bucket:
+		if card == null:
+			continue
+		var key := _card_key(card)
+		if chosen_ids.has(key):
+			continue
+		if card.max_stacks > 0 and int(owned_stacks.get(key, 0)) >= card.max_stacks:
+			continue
+		result.append(card)
+	return result
+
+
+func _load_paths_into(paths: PackedStringArray, target: Array[CardData]) -> void:
+	for path in paths:
+		if not ResourceLoader.exists(path):
+			continue
+		var res := ResourceLoader.load(path)
+		if res is CardData:
+			_append_unique(res as CardData, target)
+
+
+func _scan_directory_into(dir_path: String, target: Array[CardData]) -> void:
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while not file_name.is_empty():
+		if not dir.current_is_dir() and file_name.ends_with(".tres"):
+			var full_path := dir_path.path_join(file_name)
+			var res := ResourceLoader.load(full_path)
+			if res is CardData:
+				_append_unique(res as CardData, target)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+
+func _append_unique(card: CardData, target: Array[CardData]) -> void:
+	var key := _card_key(card)
+	for existing in target:
+		if _card_key(existing) == key:
+			return
+	target.append(card)
+
+
+static func _card_key(card: CardData) -> StringName:
+	return card.id if not card.id.is_empty() else StringName(card.title.to_snake_case())

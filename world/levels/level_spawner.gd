@@ -1,0 +1,168 @@
+class_name LevelSpawner
+extends Node3D
+
+## Spawns the player (Female or Male Ranger) at PlayerSpawn, attaches a dynamic
+## wave-based EnemySpawner (using walkable GridMap tiles + SpawnPortal3D
+## telegraphs), binds CardDraftOverlay, PlayerHud (+ StatsOverlay), and the
+## Escape-key PauseMenu, and lets you press C in-game to swap Female/Male while
+## preserving HP, MP, XP, and collected cards.
+
+@export var player_scene: PackedScene = preload("res://entities/player/player.tscn")
+@export var player_male_scene: PackedScene = preload("res://entities/player/player_male.tscn")
+@export_enum("Female", "Male") var starting_character: int = 0
+@export var enemy_scene: PackedScene = preload("res://entities/enemies/zombie/zombie.tscn")
+@export var spawn_mode: EnemySpawner.SpawnMode = EnemySpawner.SpawnMode.DYNAMIC_AROUND_PLAYER
+@export var player_spawn_path: NodePath = ^"PlayerSpawn"
+@export var enemy_spawns_path: NodePath = ^"EnemySpawns"
+@export var camera_rig_path: NodePath = ^"IsoCameraRig"
+@export var snap_camera_to_player: bool = true
+@export var spawn_hud: bool = true
+@export var enable_card_draft: bool = true
+@export var enable_pause_menu: bool = true
+
+var player: Player3D
+var enemy_spawner: EnemySpawner
+var spawned_enemies: Array[Node3D] = []
+var hud: PlayerHud
+var card_draft: CardDraftOverlay
+var pause_menu: PauseMenu
+
+var _actors_root: Node3D
+var _using_male: bool = false
+
+
+func _ready() -> void:
+	_actors_root = get_node_or_null(^"Actors") as Node3D
+	if _actors_root == null:
+		_actors_root = Node3D.new()
+		_actors_root.name = "Actors"
+		add_child(_actors_root)
+
+	_using_male = starting_character == 1
+	_spawn_player(_actors_root)
+	_setup_enemy_spawner()
+
+	if spawn_hud:
+		hud = PlayerHud.new()
+		hud.name = "PlayerHud"
+		hud.player = player
+		hud.spawner = enemy_spawner
+		add_child(hud)
+
+	if enable_card_draft:
+		card_draft = CardDraftOverlay.new()
+		card_draft.name = "CardDraftOverlay"
+		add_child(card_draft)
+		card_draft.bind_player(player)
+
+	if enable_pause_menu:
+		pause_menu = PauseMenu.new()
+		pause_menu.name = "PauseMenu"
+		pause_menu.card_draft = card_draft
+		pause_menu.swap_character_requested.connect(swap_player_character)
+		add_child(pause_menu)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if get_tree().paused:
+		return
+	if event is InputEventKey:
+		var key_ev := event as InputEventKey
+		if key_ev.pressed and not key_ev.echo and key_ev.physical_keycode == KEY_C:
+			swap_player_character()
+
+
+func swap_player_character() -> void:
+	if player_scene == null or player_male_scene == null:
+		return
+	var saved_transform := Transform3D.IDENTITY
+	var saved_facing := Vector3.BACK
+	var saved_hp := -1.0
+	var saved_mp := -1.0
+	var saved_xp: Dictionary = {}
+	var saved_cards: Array[CardData] = []
+
+	if is_instance_valid(player):
+		saved_transform = player.global_transform
+		saved_facing = player.facing_dir
+		if player.health:
+			saved_hp = player.health.current_health
+		if player.mana:
+			saved_mp = player.mana.current_mana
+		if player.experience:
+			saved_xp = player.experience.export_state()
+		if player.cards:
+			saved_cards = player.cards.export_cards()
+		player.remove_from_group(&"player")
+		player.queue_free()
+
+	_using_male = not _using_male
+	var next_scene := player_male_scene if _using_male else player_scene
+	var next_player := next_scene.instantiate() as Player3D
+	if next_player == null:
+		return
+
+	_actors_root.add_child(next_player)
+	next_player.global_transform = saved_transform
+	next_player.facing_dir = saved_facing
+	next_player.model_pivot.rotation.y = atan2(saved_facing.x, saved_facing.z)
+
+	if next_player.experience and not saved_xp.is_empty():
+		next_player.experience.import_state(saved_xp)
+	if next_player.cards and not saved_cards.is_empty():
+		next_player.cards.import_cards(saved_cards)
+	if saved_hp > 0.0 and next_player.health:
+		next_player.health.current_health = minf(saved_hp, next_player.health.max_health)
+	if saved_mp >= 0.0 and next_player.mana:
+		next_player.mana.current_mana = minf(saved_mp, next_player.mana.max_mana)
+
+	player = next_player
+	var cam_rig := get_node_or_null(camera_rig_path) as IsoCameraRig
+	if cam_rig != null:
+		cam_rig.follow_target = player
+	if is_instance_valid(hud):
+		hud.player = player
+	if is_instance_valid(card_draft):
+		card_draft.bind_player(player)
+
+
+func _spawn_player(parent_node: Node) -> void:
+	var chosen := player_male_scene if _using_male else player_scene
+	if chosen == null:
+		chosen = player_scene
+	if chosen == null:
+		return
+	var spawn := get_node_or_null(player_spawn_path) as Node3D
+	var instance := chosen.instantiate() as Player3D
+	if instance == null:
+		return
+
+	parent_node.add_child(instance)
+	if spawn != null:
+		instance.global_transform = spawn.global_transform
+	player = instance
+
+	var cam_rig := get_node_or_null(camera_rig_path) as IsoCameraRig
+	if cam_rig != null:
+		cam_rig.follow_target = player
+		if snap_camera_to_player:
+			cam_rig.snap_to_target()
+
+
+func _setup_enemy_spawner() -> void:
+	enemy_spawner = get_node_or_null(^"EnemySpawner") as EnemySpawner
+	if enemy_spawner == null:
+		enemy_spawner = EnemySpawner.new()
+		enemy_spawner.name = "EnemySpawner"
+		enemy_spawner.enemy_scene = enemy_scene
+		enemy_spawner.spawn_mode = spawn_mode
+		enemy_spawner.actors_root = _actors_root
+		enemy_spawner.marker_container = get_node_or_null(enemy_spawns_path)
+		add_child(enemy_spawner)
+	else:
+		enemy_spawner.actors_root = _actors_root
+		if enemy_spawner.marker_container == null:
+			enemy_spawner.marker_container = get_node_or_null(enemy_spawns_path)
+
+	enemy_spawner.enemy_spawned.connect(func(enemy: Node3D) -> void:
+		spawned_enemies.append(enemy))

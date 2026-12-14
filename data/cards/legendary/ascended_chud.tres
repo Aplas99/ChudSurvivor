@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"ascended_chud"
+title = "Ascended Chud"
+rarity = 2
+flavor_text = "Peak form achieved. Billions must parry."
+lifesteal_percent = 0.12
+armor = 50.0
+damage_reduction_percent = 0.2
+max_health_flat = 60.0

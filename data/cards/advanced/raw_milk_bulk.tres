@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"raw_milk_bulk"
+title = "Raw Milk Bulk"
+rarity = 1
+flavor_text = "Unpasteurized. Unstoppable."
+melee_damage_percent = 0.3
+lifesteal_percent = 0.08
+max_health_flat = 20.0

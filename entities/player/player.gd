@@ -1,0 +1,710 @@
+class_name Player3D
+extends CharacterBody3D
+
+## Native 3D action-combat player with 3-hit sword combo, 3D slash trails,
+## Sword Dash, Block & Parry, Perfect Dodge, hit stop, hit flash, knockback,
+## health/mana, and Female/Male Ranger variants.
+
+signal died
+
+enum State { LOCOMOTION, ATTACK, SWORD_DASH, DODGE, BLOCK, HURT, DEATH }
+
+@export_group("Movement")
+@export var move_speed: float = 5.5
+@export var acceleration: float = 36.0
+@export var turn_speed: float = 14.0
+@export var gravity: float = 24.0
+
+@export_group("Dodge")
+@export var dodge_speed: float = 11.0
+@export var dodge_duration: float = 0.28
+@export var dodge_invulnerability: float = 0.24
+@export var dodge_cooldown: float = 0.45
+
+@export_group("Combat")
+@export var weapon: WeaponData = preload("res://data/items/sword.tres")
+@export var sword_dash: AttackData = preload("res://data/items/sword_dash.tres")
+@export var sword_dash_mana_cost: float = 10.0
+@export var sword_dash_cooldown: float = 0.8
+@export var attack_buffer_frames: int = 10
+
+@export_group("Damage & Guard")
+@export var block_hold_time: float = 0.3
+@export var hurt_duration: float = 0.35
+@export var hurt_knockback_speed: float = 4.8
+@export var hurt_invulnerability: float = 1.0
+@export var death_restart_delay: float = 2.2
+
+@export_group("Animations")
+@export var animation_blend: float = 0.1
+@export var animations: Dictionary[StringName, StringName] = {
+	&"idle": &"Locomotion/HumanF_Idle01",
+	&"run": &"Locomotion/HumanF_Run01_Forward",
+	&"dodge": &"UAL2/Sword_Dash",
+	&"sword_dash": &"UAL2/Sword_Dash",
+	&"block": &"UAL2/Sword_Block",
+	&"hit": &"UAL2/Hit_Knockback",
+	&"death": &"UAL2/LayToIdle",
+}
+@export var animation_speeds: Dictionary[StringName, float] = {
+	&"dodge": 2.4,
+	&"block": 1.5,
+	&"death": -1.0,
+}
+
+@onready var model_pivot: Node3D = $ModelPivot
+@onready var animation_player: AnimationPlayer = $AnimationPlayer
+@onready var hitbox: HitboxComponent = $Hitbox
+@onready var hurtbox: HurtboxComponent = $Hurtbox
+@onready var health: HealthComponent = $HealthComponent
+@onready var mana: ManaComponent = $ManaComponent
+@onready var hit_flash: HitFlashComponent = $HitFlash
+@onready var defense: DefenseController = $DefenseController
+@onready var experience: ExperienceComponent = get_node_or_null(^"ExperienceComponent") as ExperienceComponent
+@onready var cards: CardLoadoutComponent = get_node_or_null(^"CardLoadout") as CardLoadoutComponent
+
+var outfit: CharacterOutfit
+var time: TimeScaleComponent
+
+## Unit XZ facing vector (read by DefenseController for frontal guard checks).
+var facing_dir: Vector3 = Vector3.BACK
+var is_invulnerable: bool = false:
+	set(value):
+		is_invulnerable = value
+		_update_hurtbox()
+
+var state: State = State.LOCOMOTION
+var last_hit: HitboxComponent
+
+var _current_attack: AttackData
+var _attack_frame: float = 0.0
+var _slash_spawned: bool = false
+var _vfx_triggered: bool = false
+var _attack_vfx_handle: Node = null
+var _combo_index: int = 0
+var _combo_queued: bool = false
+var _attack_buffer: float = 0.0
+var _since_attack_ended: float = 0.0
+var _sword_dash_cd: float = 0.0
+
+var _dodge_elapsed: float = 0.0
+var _dodge_cd: float = 0.0
+var _block_holding_pose: bool = false
+var _forced_block: bool = false
+var _hurt_timer: float = 0.0
+var _grace_timer: float = 0.0
+var _exit_blend: float = -1.0
+var _default_collision_mask: int = 5
+
+
+func _ready() -> void:
+	add_to_group(&"player")
+	_default_collision_mask = collision_mask
+	outfit = _find_outfit()
+	time = TimeScaleComponent.ensure(self)
+	time.scale_changed.connect(_on_time_scale_changed)
+	health.damaged.connect(_on_damaged)
+	health.died.connect(_on_died)
+	if hitbox:
+		hitbox.source = self
+		hitbox.hit_landed.connect(_on_hitbox_landed)
+	if defense:
+		defense.guarded.connect(_on_guarded)
+		defense.perfect_dodged.connect(_on_perfect_dodged)
+	_configure_loops()
+	_play_anim(&"idle")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if state == State.DEATH:
+		return
+	if event is InputEventKey:
+		var key_ev := event as InputEventKey
+		if key_ev.pressed and not key_ev.echo:
+			if key_ev.physical_keycode == KEY_H and outfit:
+				outfit.toggle_hood()
+			elif key_ev.physical_keycode == KEY_SPACE or key_ev.physical_keycode == KEY_J:
+				_queue_attack_input()
+			elif key_ev.physical_keycode == KEY_SHIFT:
+				_try_start_dodge()
+			elif key_ev.physical_keycode == KEY_F:
+				_try_start_sword_dash()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_queue_attack_input()
+
+
+func _physics_process(delta: float) -> void:
+	var dt := delta * time.scale
+	_update_timers(dt)
+
+	if not is_on_floor():
+		velocity.y -= gravity * dt
+	else:
+		velocity.y = 0.0
+
+	match state:
+		State.LOCOMOTION:
+			_tick_locomotion(dt)
+		State.ATTACK:
+			_tick_attack(dt)
+		State.SWORD_DASH:
+			_tick_sword_dash(dt)
+		State.DODGE:
+			_tick_dodge(dt)
+		State.BLOCK:
+			_tick_block(dt)
+		State.HURT:
+			_tick_hurt(dt)
+		State.DEATH:
+			velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
+			velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
+
+	time.move_body(self)
+
+
+## Exposed for testing & input hooks: raises guard immediately.
+func start_block(forced: bool = false) -> void:
+	if state == State.DEATH or state == State.HURT:
+		return
+	if state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
+		return
+	_exit_current_state()
+	state = State.BLOCK
+	_block_holding_pose = false
+	_forced_block = forced
+	defense.begin_block()
+	_play_anim(&"block", 0.0, true)
+
+
+func stop_block() -> void:
+	if state != State.BLOCK:
+		return
+	_forced_block = false
+	defense.end_block()
+	state = State.LOCOMOTION
+
+
+## Exposed for testing & input hooks: begins a dodge with i-frames.
+func start_dodge() -> void:
+	_try_start_dodge()
+
+
+## Exposed for testing & input hooks: queues or starts a combo swing.
+func trigger_attack() -> void:
+	_queue_attack_input()
+
+
+func spawn_slash(slash: SlashData) -> void:
+	SlashEffect.spawn(model_pivot, slash, time)
+
+
+func _update_timers(dt: float) -> void:
+	defense.update_timers(dt)
+	_dodge_cd = maxf(_dodge_cd - dt, 0.0)
+	_sword_dash_cd = maxf(_sword_dash_cd - dt, 0.0)
+	_attack_buffer = maxf(_attack_buffer - dt * AttackData.FPS, 0.0)
+
+	if state != State.ATTACK and state != State.SWORD_DASH:
+		_since_attack_ended += dt
+		if weapon and _since_attack_ended > weapon.combo_reset_time:
+			_combo_index = 0
+
+	if _grace_timer > 0.0:
+		_grace_timer = maxf(_grace_timer - dt, 0.0)
+		if _grace_timer <= 0.0:
+			_update_hurtbox()
+
+
+func _tick_locomotion(dt: float) -> void:
+	if _wants_block() and is_on_floor():
+		start_block()
+		return
+	if _attack_buffer > 0.0 and _has_combo():
+		_enter_attack()
+		return
+
+	var move_dir := _get_camera_relative_input()
+	var eff_speed := _get_effective_move_speed()
+	if move_dir.length_squared() > 0.001:
+		facing_dir = move_dir
+		velocity.x = move_toward(velocity.x, move_dir.x * eff_speed, acceleration * dt)
+		velocity.z = move_toward(velocity.z, move_dir.z * eff_speed, acceleration * dt)
+		var target_yaw := atan2(move_dir.x, move_dir.z)
+		model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, target_yaw, 1.0 - exp(-turn_speed * dt))
+		_play_anim(&"run")
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
+		velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
+		_play_anim(&"idle")
+
+
+func _enter_attack() -> void:
+	_exit_current_state()
+	state = State.ATTACK
+	_attack_buffer = 0.0
+	_combo_queued = false
+	_attack_frame = 0.0
+	_slash_spawned = false
+	_vfx_triggered = false
+
+	var move_dir := _get_camera_relative_input()
+	if move_dir.length_squared() > 0.001:
+		facing_dir = move_dir
+		model_pivot.rotation.y = atan2(facing_dir.x, facing_dir.z)
+
+	_current_attack = weapon.combo_attacks[_combo_index]
+	_combo_index = (_combo_index + 1) % weapon.combo_attacks.size()
+	_play_attack_anim(_current_attack)
+	if _current_attack.vfx:
+		_attack_vfx_handle = _current_attack.vfx.on_attack_start(
+			self, _current_attack, time, _get_attack_speed_multiplier()
+		)
+
+
+func _tick_attack(dt: float) -> void:
+	_attack_frame += dt * AttackData.FPS * _get_attack_speed_multiplier()
+	var atk := _current_attack
+
+	if atk.slash and not _slash_spawned and _attack_frame >= atk.get_slash_frame():
+		_slash_spawned = true
+		spawn_slash(atk.slash)
+
+	if atk.vfx and not _vfx_triggered and _attack_frame >= atk.get_vfx_frame():
+		_vfx_triggered = true
+		atk.vfx.on_attack_trigger(self, atk, time, _attack_vfx_handle)
+		_attack_vfx_handle = null
+
+	if atk.is_active_at(_attack_frame):
+		_enable_attack_hitbox(atk)
+	else:
+		hitbox.deactivate()
+
+	if _attack_frame >= atk.get_cancel_frame():
+		if _wants_block() and is_on_floor():
+			start_block()
+			return
+
+	if _attack_frame >= atk.get_chain_frame():
+		if _combo_queued and _has_combo():
+			_enter_attack()
+			return
+		if _get_camera_relative_input().length_squared() > 0.001:
+			_finish_attack()
+			return
+
+	if _attack_frame >= atk.get_total_frames():
+		_finish_attack()
+		return
+
+	if _attack_frame < atk.get_committed_frames():
+		velocity.x = facing_dir.x * atk.movement_force
+		velocity.z = facing_dir.z * atk.movement_force
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
+		velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
+
+
+func _finish_attack() -> void:
+	hitbox.deactivate()
+	_cancel_pending_attack_vfx()
+	if _current_attack:
+		_exit_blend = _current_attack.get_fade_out()
+	_current_attack = null
+	_combo_queued = false
+	_since_attack_ended = 0.0
+	state = State.LOCOMOTION
+
+
+func _try_start_sword_dash() -> void:
+	if sword_dash == null or _sword_dash_cd > 0.0:
+		return
+	if state == State.HURT or state == State.DEATH or state == State.SWORD_DASH:
+		return
+	if state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
+		return
+	var mana_cost := 0.0 if (cards and cards.free_sword_dash) else sword_dash_mana_cost
+	if mana and not mana.spend(mana_cost):
+		return
+
+	_exit_current_state()
+	state = State.SWORD_DASH
+	_current_attack = sword_dash
+	_attack_frame = 0.0
+	_slash_spawned = false
+	_vfx_triggered = false
+	_combo_queued = false
+	_combo_index = 0
+	_attack_buffer = 0.0
+
+	var move_dir := _get_camera_relative_input()
+	if move_dir.length_squared() > 0.001:
+		facing_dir = move_dir
+		model_pivot.rotation.y = atan2(facing_dir.x, facing_dir.z)
+
+	_set_pass_through_enemies(true)
+	defense.dash_guard_active = true
+	_play_attack_anim(sword_dash)
+	if sword_dash.vfx:
+		_attack_vfx_handle = sword_dash.vfx.on_attack_start(
+			self, sword_dash, time, _get_attack_speed_multiplier()
+		)
+
+
+func _tick_sword_dash(dt: float) -> void:
+	_attack_frame += dt * AttackData.FPS * _get_attack_speed_multiplier()
+	var atk := _current_attack
+	var committed := atk.get_committed_frames()
+
+	if atk.slash and not _slash_spawned and _attack_frame >= atk.get_slash_frame():
+		_slash_spawned = true
+		spawn_slash(atk.slash)
+
+	if atk.vfx and not _vfx_triggered and _attack_frame >= atk.get_vfx_frame():
+		_vfx_triggered = true
+		atk.vfx.on_attack_trigger(self, atk, time, _attack_vfx_handle)
+		_attack_vfx_handle = null
+
+	if atk.is_active_at(_attack_frame):
+		_enable_attack_hitbox(atk)
+	else:
+		hitbox.deactivate()
+		defense.dash_guard_active = false
+
+	if _attack_frame >= atk.get_chain_frame():
+		if _combo_queued and _has_combo():
+			_sword_dash_cd = _get_effective_sword_dash_cooldown()
+			_enter_attack()
+			return
+		if _get_camera_relative_input().length_squared() > 0.001:
+			_end_sword_dash()
+			return
+
+	if _attack_frame >= atk.get_total_frames():
+		_end_sword_dash()
+		return
+
+	if _attack_frame < committed:
+		velocity.x = facing_dir.x * atk.movement_force
+		velocity.z = facing_dir.z * atk.movement_force
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
+		velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
+
+
+func _end_sword_dash() -> void:
+	hitbox.deactivate()
+	_cancel_pending_attack_vfx()
+	defense.dash_guard_active = false
+	_set_pass_through_enemies(false)
+	_sword_dash_cd = _get_effective_sword_dash_cooldown()
+	if _current_attack:
+		_exit_blend = _current_attack.get_fade_out()
+	_current_attack = null
+	_since_attack_ended = 0.0
+	state = State.LOCOMOTION
+
+
+func _try_start_dodge() -> void:
+	if _dodge_cd > 0.0 or state == State.DODGE or state == State.HURT or state == State.DEATH:
+		return
+	if state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
+		return
+
+	_exit_current_state()
+	state = State.DODGE
+	_dodge_elapsed = 0.0
+
+	var move_dir := _get_camera_relative_input()
+	if move_dir.length_squared() > 0.001:
+		facing_dir = move_dir
+		model_pivot.rotation.y = atan2(facing_dir.x, facing_dir.z)
+
+	_set_pass_through_enemies(true)
+	is_invulnerable = true
+	defense.begin_dodge()
+	_play_anim(&"dodge", 0.0, true)
+
+
+func _tick_dodge(dt: float) -> void:
+	_dodge_elapsed += dt
+	is_invulnerable = _dodge_elapsed < dodge_invulnerability
+
+	if _dodge_elapsed >= dodge_duration:
+		is_invulnerable = false
+		defense.end_dodge()
+		_set_pass_through_enemies(false)
+		_dodge_cd = _get_effective_dodge_cooldown()
+		state = State.LOCOMOTION
+		return
+
+	velocity.x = facing_dir.x * dodge_speed
+	velocity.z = facing_dir.z * dodge_speed
+
+
+func _tick_block(dt: float) -> void:
+	if not _block_holding_pose and animation_player.current_animation_position >= block_hold_time:
+		animation_player.pause()
+		_block_holding_pose = true
+
+	if not _forced_block and not _wants_block():
+		stop_block()
+		return
+
+	var move_dir := _get_camera_relative_input()
+	var eff_speed := _get_effective_move_speed()
+	var target_vx := move_dir.x * eff_speed * defense.block_move_multiplier
+	var target_vz := move_dir.z * eff_speed * defense.block_move_multiplier
+	velocity.x = move_toward(velocity.x, target_vx, acceleration * 0.65 * dt)
+	velocity.z = move_toward(velocity.z, target_vz, acceleration * 0.65 * dt)
+
+
+func _tick_hurt(dt: float) -> void:
+	_hurt_timer -= dt
+	velocity.x = move_toward(velocity.x, 0.0, acceleration * 0.6 * dt)
+	velocity.z = move_toward(velocity.z, 0.0, acceleration * 0.6 * dt)
+	if _hurt_timer <= 0.0:
+		state = State.LOCOMOTION
+
+
+func _exit_current_state() -> void:
+	hitbox.deactivate()
+	_cancel_pending_attack_vfx()
+	if state == State.BLOCK:
+		defense.end_block()
+	elif state == State.DODGE:
+		is_invulnerable = false
+		defense.end_dodge()
+		_set_pass_through_enemies(false)
+	elif state == State.SWORD_DASH:
+		defense.dash_guard_active = false
+		_set_pass_through_enemies(false)
+		_sword_dash_cd = _get_effective_sword_dash_cooldown()
+
+
+func _queue_attack_input() -> void:
+	if state == State.ATTACK or state == State.SWORD_DASH:
+		if _current_attack and _current_attack.accepts_combo_input(_attack_frame):
+			_combo_queued = true
+	else:
+		_attack_buffer = float(attack_buffer_frames)
+
+
+func _enable_attack_hitbox(atk: AttackData) -> void:
+	if hitbox == null or hitbox.is_active():
+		return
+	var base_dmg := weapon.base_damage if weapon else 18.0
+	var final_dmg := base_dmg * atk.damage_multiplier
+	var is_crit := false
+	var kb := atk.knockback
+	if cards:
+		var rolled := cards.roll_melee_hit(base_dmg, atk.damage_multiplier)
+		final_dmg = float(rolled.get("damage", final_dmg))
+		is_crit = bool(rolled.get("is_crit", false))
+		kb = Vector3(kb.x, kb.y, kb.z * cards.knockback_multiplier)
+	hitbox.activate(final_dmg, kb, atk.hitbox_offset, atk.hitbox_size, facing_dir)
+	hitbox.hit_stop = atk.hit_stop
+	hitbox.screen_shake = atk.screen_shake
+	hitbox.impact_size = maxf(atk.impact_size, DamageNumber3D.HEAVY_SIZE) if is_crit else atk.impact_size
+	if atk.vfx:
+		hitbox.hit_spark_tint = atk.vfx.hit_spark_tint
+		hitbox.suppress_default_hit_spark = atk.vfx.suppress_default_hit_spark
+
+
+func _on_hitbox_landed(target: Node) -> void:
+	if cards and hitbox:
+		cards.notify_attack_hit(self, target, hitbox.damage)
+	if _current_attack and _current_attack.vfx and hitbox:
+		var contact := hitbox.global_position
+		if target is Node3D:
+			var hurt := target.get_node_or_null(^"Hurtbox") as Node3D
+			var target_pos := hurt.global_position if hurt else (target as Node3D).global_position + Vector3(0.0, 1.0, 0.0)
+			contact = (hitbox.global_position + target_pos) * 0.5
+		_current_attack.vfx.on_attack_hit(self, target, contact, _current_attack, time)
+
+
+func _cancel_pending_attack_vfx() -> void:
+	if _current_attack and _current_attack.vfx and is_instance_valid(_attack_vfx_handle):
+		_current_attack.vfx.on_attack_cancel(self, _attack_vfx_handle)
+	elif is_instance_valid(_attack_vfx_handle):
+		_attack_vfx_handle.queue_free()
+	_attack_vfx_handle = null
+
+
+func _on_guarded(from_hitbox: HitboxComponent, perfect: bool) -> void:
+	if perfect and cards:
+		cards.notify_parry(self, from_hitbox)
+
+
+func _on_perfect_dodged(from_hitbox: HitboxComponent) -> void:
+	if cards:
+		cards.notify_perfect_dodge(self, from_hitbox)
+
+
+func _on_damaged(amount: float, from_hitbox: HitboxComponent) -> void:
+	last_hit = from_hitbox
+	if cards:
+		cards.notify_player_hurt(self, amount, from_hitbox)
+	if health.is_dead():
+		return
+	_exit_current_state()
+	state = State.HURT
+	_hurt_timer = hurt_duration
+	_grace_timer = hurt_invulnerability
+	_update_hurtbox()
+
+	var away := -facing_dir
+	if is_instance_valid(from_hitbox):
+		var attacker: Node3D = from_hitbox.source as Node3D if from_hitbox.source is Node3D else from_hitbox
+		var diff := global_position - attacker.global_position
+		diff.y = 0.0
+		if diff.length_squared() > 0.001:
+			away = diff.normalized()
+	facing_dir = -away
+	model_pivot.rotation.y = atan2(facing_dir.x, facing_dir.z)
+	velocity.x = away.x * hurt_knockback_speed
+	velocity.z = away.z * hurt_knockback_speed
+	_play_anim(&"hit", 1.0, true)
+
+
+func _on_died() -> void:
+	_exit_current_state()
+	state = State.DEATH
+	_update_hurtbox()
+	_play_anim(&"death", 0.0, true)
+	died.emit()
+	if death_restart_delay > 0.0:
+		get_tree().create_timer(death_restart_delay).timeout.connect(func() -> void:
+			if is_inside_tree():
+				get_tree().reload_current_scene())
+
+
+func _on_time_scale_changed(new_scale: float) -> void:
+	if animation_player:
+		animation_player.speed_scale = new_scale
+
+
+func _update_hurtbox() -> void:
+	if hurtbox:
+		hurtbox.invulnerable = is_invulnerable or _grace_timer > 0.0 \
+			or (health != null and health.is_dead())
+
+
+func _set_pass_through_enemies(enabled: bool) -> void:
+	if enabled:
+		collision_mask = _default_collision_mask & ~4
+	else:
+		collision_mask = _default_collision_mask
+
+
+func _wants_block() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
+		or Input.is_physical_key_pressed(KEY_K) \
+		or (InputMap.has_action(&"block") and Input.is_action_pressed(&"block"))
+
+
+func _has_combo() -> bool:
+	return weapon != null and not weapon.combo_attacks.is_empty()
+
+
+func _get_camera_relative_input() -> Vector3:
+	var raw := Vector2.ZERO
+	if Input.is_action_pressed(&"ui_right") or Input.is_physical_key_pressed(KEY_D):
+		raw.x += 1.0
+	if Input.is_action_pressed(&"ui_left") or Input.is_physical_key_pressed(KEY_A):
+		raw.x -= 1.0
+	if Input.is_action_pressed(&"ui_up") or Input.is_physical_key_pressed(KEY_W):
+		raw.y += 1.0
+	if Input.is_action_pressed(&"ui_down") or Input.is_physical_key_pressed(KEY_S):
+		raw.y -= 1.0
+
+	if raw.length_squared() == 0.0:
+		return Vector3.ZERO
+	raw = raw.normalized()
+
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector3(raw.x, 0.0, -raw.y).normalized()
+
+	var right := cam.global_basis.x
+	right.y = 0.0
+	right = right.normalized()
+
+	var forward := -cam.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+
+	return (right * raw.x + forward * raw.y).normalized()
+
+
+func _find_outfit() -> CharacterOutfit:
+	for child in model_pivot.get_children():
+		if child is CharacterOutfit:
+			return child as CharacterOutfit
+	return null
+
+
+func _configure_loops() -> void:
+	if animation_player == null:
+		return
+	for key: StringName in [&"idle", &"run"]:
+		var clip: StringName = animations.get(key, &"")
+		if not clip.is_empty() and animation_player.has_animation(clip):
+			animation_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+
+
+func _play_attack_anim(atk: AttackData) -> void:
+	var clip := _resolve_clip(atk.animation)
+	var clip_len := animation_player.get_animation(clip).length if not clip.is_empty() else 0.0
+	var speed := atk.get_animation_speed(clip_len) * _get_attack_speed_multiplier()
+	_play_anim(atk.animation, speed, true, atk.get_fade_in())
+	if not atk.recovery_animation.is_empty():
+		var rec := _resolve_clip(atk.recovery_animation)
+		if not rec.is_empty():
+			animation_player.queue(rec)
+
+
+func _get_effective_move_speed() -> float:
+	return cards.get_effective_move_speed() if cards else move_speed
+
+
+func _get_attack_speed_multiplier() -> float:
+	return cards.attack_speed_multiplier if cards else 1.0
+
+
+func _get_effective_dodge_cooldown() -> float:
+	return 0.0 if (cards and cards.zero_dodge_cooldown) else dodge_cooldown
+
+
+func _get_effective_sword_dash_cooldown() -> float:
+	return 0.0 if (cards and cards.zero_sword_dash_cooldown) else sword_dash_cooldown
+
+
+func _play_anim(key: StringName, speed: float = 0.0, restart: bool = false, blend: float = -1.0) -> void:
+	if animation_player == null:
+		return
+	var clip := _resolve_clip(key)
+	if clip.is_empty():
+		return
+	if blend < 0.0:
+		blend = _exit_blend if _exit_blend >= 0.0 else animation_blend
+	_exit_blend = -1.0
+
+	if speed == 0.0:
+		speed = animation_speeds.get(key, 1.0)
+
+	if animation_player.current_animation == clip and not restart:
+		if animation_player.get_animation(clip).loop_mode != Animation.LOOP_NONE and animation_player.is_playing():
+			return
+	animation_player.clear_queue()
+	if restart:
+		animation_player.stop(true)
+	animation_player.play(clip, blend, speed, speed < 0.0)
+
+
+func _resolve_clip(key: StringName) -> StringName:
+	for candidate: StringName in [animations.get(key, &""), key, animations.get(&"idle", &"")]:
+		if not candidate.is_empty() and animation_player.has_animation(candidate):
+			return candidate
+	return &""

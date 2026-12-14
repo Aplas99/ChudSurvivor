@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"built_different"
+title = "Built Different"
+rarity = 1
+flavor_text = "Simply refuse to take full damage."
+armor = 35.0
+damage_reduction_percent = 0.1
+max_health_flat = 35.0

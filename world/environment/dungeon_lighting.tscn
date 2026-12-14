@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Environment" path="res://world/environment/dungeon_environment.tres" id="1_dpds5"]
+
+[node name="DungeonLighting" type="Node3D" unique_id=893781175]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=266884025]
+environment = ExtResource("1_dpds5")
+
+[node name="MoonlightKey" type="DirectionalLight3D" parent="." unique_id=1661738631]
+transform = Transform3D(0.81915206, 0.45198438, -0.35312894, 0, 0.6156615, 0.7880107, 0.57357645, -0.6455006, 0.5043204, 0, 0, 0)
+light_color = Color(0.66, 0.76, 0.96, 1)
+light_energy = 0.95
+shadow_enabled = true
+shadow_blur = 1.6
+directional_shadow_max_distance = 80.0
+
+[node name="RimFillLight" type="DirectionalLight3D" parent="." unique_id=873771620]
+transform = Transform3D(-0.81915206, -0.26927784, 0.50643796, 0, 0.88294756, 0.46947157, -0.57357645, 0.3845686, -0.72326833, 0, 0, 0)
+light_color = Color(0.45, 0.36, 0.32, 1)
+light_energy = 0.25

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"hydrated_king"
+title = "Hydrated King"
+rarity = 0
+flavor_text = "Clear thoughts, full mana bar."
+max_mana_flat = 15.0
+mana_regen_flat = 1.5
+xp_gain_percent = 0.15

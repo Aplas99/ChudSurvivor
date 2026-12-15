@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_floor_stone_albedo.png" id="1_ewsxi"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_floor_stone_normal.png" id="2_3g25h"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_floor_stone_roughness.png" id="3_krltv"]
+
+[resource]
+albedo_color = Color(0.76, 0.78, 0.88, 1)
+albedo_texture = ExtResource("1_ewsxi")
+roughness_texture = ExtResource("3_krltv")
+normal_enabled = true
+normal_texture = ExtResource("2_3g25h")
+texture_filter = 5

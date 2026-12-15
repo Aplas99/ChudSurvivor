@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="LevelGenConfig" format=3]
+
+[ext_resource type="PackedScene" path="res://world/environment/torchlit_catacomb_lighting.tscn" id="1_wqben"]
+[ext_resource type="MeshLibrary" path="res://world/mesh_libraries/torchlit_catacomb_mesh_library.tres" id="2_j66c1"]
+[ext_resource type="Script" path="res://core/resources/level_gen_config.gd" id="3_yrguf"]
+
+[resource]
+script = ExtResource("3_yrguf")
+preset_name = "Torchlit Catacomb"
+max_height = 2
+northwest_bias = 0.65
+room_count = 9
+room_max_size = Vector2i(9, 7)
+mesh_library = ExtResource("2_j66c1")
+lighting_scene = ExtResource("1_wqben")
+tile_floor = "floor_cobble"
+tile_floor_accent = "floor_damp"
+tile_floor_runner = "floor_cobble"
+tile_floor_water = "floor_water"
+tile_bridge = "plank_bridge_water"
+tile_altar = ""
+tile_wall_solid = "wall_brick"
+tile_wall_low = "wall_low_brick"
+tile_wall_torch = "wall_torch"
+tile_wall_low_torch = "wall_low_torch"
+tile_archway = "vault_archway"
+tile_brazier = ""
+tile_prop = "prop_crate"
+use_wall_torches = true
+light_color = Color(1, 0.62, 0.2, 1)
+light_energy = 3.2
+light_range = 12.5
+default_camera_size = 36.0

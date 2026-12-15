@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LevelGenConfig" format=3]
+
+[ext_resource type="PackedScene" path="res://world/environment/dungeon_lighting.tscn" id="1_rx7xf"]
+[ext_resource type="MeshLibrary" path="res://world/mesh_libraries/dungeon_mesh_library.tres" id="2_o7vnh"]
+[ext_resource type="Script" path="res://core/resources/level_gen_config.gd" id="3_y1yrh"]
+
+[resource]
+script = ExtResource("3_y1yrh")
+preset_name = "Stone Dungeon"
+max_height = 2
+northwest_bias = 0.65
+mesh_library = ExtResource("2_o7vnh")
+lighting_scene = ExtResource("1_rx7xf")
+tile_prop = "prop_crate"
+light_color = Color(0.38, 0.96, 0.88, 1)
+light_range = 11.0
+default_camera_size = 36.0

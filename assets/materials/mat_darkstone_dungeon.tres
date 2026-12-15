@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_albedo.png" id="1_rbafm"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_emission.png" id="2_ip286"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_orm.png" id="3_p4jto"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_normal.png" id="4_yk5ec"]
+
+[resource]
+albedo_texture = ExtResource("1_rbafm")
+metallic = 1.0
+metallic_texture = ExtResource("3_p4jto")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("3_p4jto")
+roughness_texture_channel = 1
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 3.2
+emission_operator = 1
+emission_texture = ExtResource("2_ip286")
+normal_enabled = true
+normal_texture = ExtResource("4_yk5ec")

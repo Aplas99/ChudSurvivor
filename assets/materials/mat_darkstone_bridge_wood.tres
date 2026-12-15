@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_bridge_wood_albedo.png" id="1_ilk0j"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_bridge_wood_normal.png" id="2_xgr1i"]
+[ext_resource type="Texture2D" path="res://assets/textures/environment/darkstone_bridge_wood_roughness.png" id="3_sn4in"]
+
+[resource]
+albedo_color = Color(1, 0.98, 0.98, 1)
+albedo_texture = ExtResource("1_ilk0j")
+roughness_texture = ExtResource("3_sn4in")
+normal_enabled = true
+normal_texture = ExtResource("2_xgr1i")
+texture_filter = 5

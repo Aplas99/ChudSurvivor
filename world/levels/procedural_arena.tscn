@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/levels/procedural_arena.gd" id="1_7h1y5"]
+[ext_resource type="Script" path="res://core/resources/level_gen_config.gd" id="2_57lqr"]
+[ext_resource type="Resource" path="res://data/levels/gen_dungeon_rooms.tres" id="3_66y0r"]
+[ext_resource type="Resource" path="res://data/levels/gen_catacomb_rooms.tres" id="4_takou"]
+[ext_resource type="Resource" path="res://data/levels/gen_terraced_ruins.tres" id="5_05e88"]
+[ext_resource type="PackedScene" path="res://world/props/brazier_light.tscn" id="6_2altd"]
+[ext_resource type="PackedScene" path="res://core/camera/iso_camera_rig.tscn" id="7_5uesc"]
+[ext_resource type="Script" path="res://core/camera/iso_camera_rig.gd" id="8_cytbd"]
+[ext_resource type="MeshLibrary" path="res://world/mesh_libraries/dungeon_mesh_library.tres" id="9_07jif"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2aglo"]
+bg_color = Color(0.06, 0.07, 0.1, 0.78)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="ProceduralArena" type="Node3D" unique_id=2066945055]
+script = ExtResource("1_7h1y5")
+presets = Array[ExtResource("2_57lqr")]([ExtResource("3_66y0r"), ExtResource("4_takou"), ExtResource("5_05e88")])
+brazier_light_scene = ExtResource("6_2altd")
+
+[node name="LightingHost" type="Node3D" parent="." unique_id=645618957]
+
+[node name="IsoCameraRig" type="Node3D" parent="." unique_id=1444334112 instance=ExtResource("7_5uesc")]
+script = ExtResource("8_cytbd")
+
+[node name="ProceduralGridMap" type="GridMap" parent="." unique_id=1581598412]
+mesh_library = ExtResource("9_07jif")
+cell_size = Vector3(2, 1, 2)
+cell_center_y = false
+
+[node name="PointLights" type="Node3D" parent="." unique_id=1466242114]
+
+[node name="PlayerSpawn" type="Marker3D" parent="." unique_id=1814355526]
+
+[node name="DebugHUD" type="CanvasLayer" parent="." unique_id=1863508418]
+
+[node name="PanelContainer" type="PanelContainer" parent="DebugHUD" unique_id=1444188943]
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 14.0
+offset_bottom = 14.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_2aglo")
+
+[node name="MarginContainer" type="MarginContainer" parent="DebugHUD/PanelContainer" unique_id=344754936]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="InfoLabel" type="Label" parent="DebugHUD/PanelContainer/MarginContainer" unique_id=652462677]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Generating..."

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="LevelGenConfig" format=3]
+
+[ext_resource type="PackedScene" path="res://world/environment/dungeon_lighting.tscn" id="1_m6b8s"]
+[ext_resource type="MeshLibrary" path="res://world/mesh_libraries/dungeon_mesh_library.tres" id="2_pxvqs"]
+[ext_resource type="Script" path="res://core/resources/level_gen_config.gd" id="3_ycdxj"]
+
+[resource]
+script = ExtResource("3_ycdxj")
+preset_name = "Terraced Ruins"
+mode = 1
+grid_size = Vector2i(36, 32)
+northwest_bias = 0.62
+noise_frequency = 0.068
+ruin_wall_density = 0.32
+water_threshold = -0.35
+accent_density = 0.32
+mesh_library = ExtResource("2_pxvqs")
+lighting_scene = ExtResource("1_m6b8s")
+tile_prop = "prop_crate"
+light_color = Color(0.38, 0.96, 0.88, 1)
+light_range = 12.0
+light_spacing = 6
+default_camera_size = 38.0

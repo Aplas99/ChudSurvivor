@@ -1,41 +1,18 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-// Sprite Fusion "Fire" (`FIRE` ramp) swirling ground aura ring + expanding heat
-// pulse wave synced to BurnAura3D's damage tick (`pulse_progress` 0..1).
+// League of Legends / Image 3 style Aura Floor Shader:
+// - Crystal-clear low-opacity interior so player, enemies, and attacks stay 100% readable
+// - World-space-consistent double outer boundary ring + crisp tick marks + geometric markers
+//   so scaling `aura_radius` keeps edges razor-sharp instead of stretching thick/blurry
+// - Reusable across any element (Burn/Fire, Gold/Holy, Shadow, Poison) via color uniforms
 
+uniform float aura_radius : hint_range(1.0, 20.0) = 3.35;
 uniform float pulse_progress : hint_range(0.0, 1.0) = 0.0;
-uniform float intensity : hint_range(0.0, 2.0) = 1.0;
-
-float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
-	p += dot(p, p + 34.5);
-	return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-		u.y
-	);
-}
-
-vec3 fire_ramp(float t) {
-	vec3 c0 = vec3(0.45, 0.08, 0.05);        // #73140d deep ember
-	vec3 c1 = vec3(0.88, 0.24, 0.07) * 1.15; // #e03d12 orange-red
-	vec3 c2 = vec3(1.0, 0.48, 0.12) * 1.35;  // #ff7a1f vivid flame orange
-	vec3 c3 = vec3(1.0, 0.80, 0.28) * 1.65;  // #ffcc47 golden yellow
-	vec3 c4 = vec3(1.0, 0.94, 0.65) * 1.95;  // #fff0a6 hot core
-	float u = clamp(t, 0.0, 1.0);
-	if (u > 0.80) return mix(c3, c4, (u - 0.80) / 0.20);
-	if (u > 0.54) return mix(c2, c3, (u - 0.54) / 0.26);
-	if (u > 0.25) return mix(c1, c2, (u - 0.25) / 0.29);
-	return mix(c0, c1, u / 0.25);
-}
+uniform vec3 core_color : source_color = vec3(1.0, 0.94, 0.72);
+uniform vec3 primary_color : source_color = vec3(1.0, 0.52, 0.14);
+uniform vec3 deep_color : source_color = vec3(0.72, 0.16, 0.05);
+uniform float hdr_boost : hint_range(1.0, 3.0) = 1.65;
 
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * 2.0;
@@ -45,27 +22,49 @@ void fragment() {
 	}
 	float angle = atan(p.y, p.x);
 
-	// Swirling stylized fire licks around the aura perimeter.
-	float n1 = vnoise(vec2(angle * 4.0 + TIME * 2.2, r * 6.0 - TIME * 2.6));
-	float n2 = vnoise(vec2(angle * 9.0 - TIME * 3.4, r * 10.0 - TIME * 4.0));
-	float flame_wobble = (n1 - 0.5) * 0.10 + (n2 - 0.5) * 0.05;
+	// Convert world-space rim thickness (meters) into normalized UV units so scaling stays razor-sharp!
+	float px = clamp(0.032 / max(aura_radius, 1.0), 0.004, 0.022);
+	float outer_r = 0.965;
+	float inner_rim_r = outer_r - px * 4.2;
 
-	// Outer burning ring (around r ~ 0.86..0.96) + subtle warm inner heat floor.
-	float ring_dist = abs(r - (0.87 + flame_wobble));
-	float outer_band = 1.0 - smoothstep(0.025, 0.12, ring_dist);
-	float inner_glow = (1.0 - smoothstep(0.2, 0.90, r)) * 0.16 * (0.65 + 0.35 * n1);
+	// 1. Crisp double outer boundary lines (tells the player the EXACT hitbox edge).
+	float ring_outer = 1.0 - smoothstep(px * 0.45, px * 1.15, abs(r - outer_r));
+	float ring_inner = (1.0 - smoothstep(px * 0.35, px * 0.95, abs(r - inner_rim_r))) * 0.78;
 
-	// Expanding tick shockwave wave sweeping from r=0.18 out to r=0.95 each pulse.
+	// 2. Fine rotating compass tick marks nestled neatly between the two boundary rings.
+	float in_band = step(inner_rim_r, r) * step(r, outer_r);
+	float tick_ang = angle + TIME * 0.12;
+	float ticks = pow(max(0.0, cos(tick_ang * 48.0)), 10.0) * in_band * 0.55;
+
+	// 3. 8 subtle geometric compass-diamond markers around the inside of the boundary.
+	float marker_r = inner_rim_r - px * 4.6;
+	float marker_ang = mod(angle - TIME * 0.08 + 3.14159265, 6.2831853 / 8.0) - (3.14159265 / 8.0);
+	vec2 mp = vec2(marker_ang * marker_r, r - marker_r);
+	float diamond = 1.0 - smoothstep(px * 1.1, px * 2.2, abs(mp.x) + abs(mp.y) * 1.15);
+	float marker_glow = diamond * 0.75;
+
+	// 4. Ultra-clean geometric interior: subtle mid-ring + faint 8 radial spokes + gentle floor tint.
+	float mid_ring = (1.0 - smoothstep(px * 0.3, px * 0.85, abs(r - 0.54))) * 0.22;
+	float spoke_ang = abs(sin((angle - TIME * 0.08) * 4.0));
+	float spokes = (1.0 - smoothstep(0.0, px * 1.5 / max(r, 0.15), spoke_ang)) * smoothstep(0.18, 0.32, r) * step(r, inner_rim_r - px * 1.2) * 0.18;
+	// Subtle soft floor wash — kept very low so the dungeon & characters remain completely clear.
+	float floor_wash = smoothstep(0.98, 0.78, r) * (0.06 + 0.12 * smoothstep(0.55, 0.95, r));
+
+	// 5. Crisp thin expanding pulse ring synced to Burn Aura's damage tick.
 	float k = clamp(pulse_progress, 0.0, 1.0);
-	float wave_r = mix(0.18, 0.95, 1.0 - pow(1.0 - k, 2.2));
-	float wave_dist = abs(r - (wave_r + flame_wobble * 0.45));
-	float wave_band = (1.0 - smoothstep(0.015, 0.085, wave_dist)) * (1.0 - k) * 0.95;
+	float wave_r = mix(0.16, outer_r, 1.0 - pow(1.0 - k, 2.2));
+	float pulse_ring = (1.0 - smoothstep(px * 0.5, px * 2.6, abs(r - wave_r))) * (1.0 - k) * 0.72;
 
-	float heat = clamp(outer_band * (0.68 + 0.38 * n2) + wave_band + inner_glow, 0.0, 1.0);
-	if (heat < 0.08) {
+	// Combine crisp geometry + subtle rim glow.
+	float sharp_lines = clamp(ring_outer + ring_inner + ticks + marker_glow + pulse_ring + mid_ring + spokes, 0.0, 1.35);
+	float alpha = clamp(floor_wash + sharp_lines * 0.88, 0.0, 0.92);
+	if (alpha < 0.015) {
 		discard;
 	}
 
-	ALBEDO = fire_ramp(heat) * intensity;
-	ALPHA = clamp(heat * 0.88, 0.0, 0.95);
+	vec3 base_col = mix(deep_color, primary_color, clamp(smoothstep(0.15, 0.85, r) + sharp_lines * 0.5, 0.0, 1.0));
+	vec3 final_col = mix(base_col, core_color * hdr_boost, clamp(ring_outer * 0.78 + marker_glow * 0.65 + pulse_ring * 0.6, 0.0, 1.0));
+
+	ALBEDO = final_col;
+	ALPHA = alpha;
 }

@@ -61,6 +61,9 @@ const SHADER_ON_TOP := preload("res://vfx/slash/slash_on_top.gdshader")
 @export_range(0.2, 6.0) var edge_falloff := 1.5
 @export_range(0.01, 0.5) var erode_softness := 0.15
 @export_range(0.0, 1.0) var opacity := 1.0
+@export_range(1.0, 4.0) var hdr_boost := 2.1
+## Gentle 3D vertical dome camber on the procedural arc for stylized depth.
+@export_range(-0.4, 0.4) var arc_camber := 0.14
 
 var _mesh_cache: Mesh
 var _material_cache: ShaderMaterial
@@ -71,7 +74,7 @@ func get_mesh() -> Mesh:
 		return mesh
 	if _mesh_cache == null:
 		_mesh_cache = build_arc(arc_center, arc_start_angle, arc_end_angle,
-			arc_inner_radius, arc_outer_radius, arc_segments)
+			arc_inner_radius, arc_outer_radius, arc_segments, arc_camber)
 	return _mesh_cache
 
 
@@ -91,6 +94,7 @@ func get_material() -> ShaderMaterial:
 	_material_cache.set_shader_parameter(&"edge_falloff", edge_falloff)
 	_material_cache.set_shader_parameter(&"erode_softness", erode_softness)
 	_material_cache.set_shader_parameter(&"opacity", opacity)
+	_material_cache.set_shader_parameter(&"hdr_boost", hdr_boost)
 	return _material_cache
 
 
@@ -100,6 +104,10 @@ func get_lifetime_frames() -> int:
 
 ## Warm steel: transparent amber at the faint edge up to a white core.
 static func default_gradient() -> Gradient:
+	return gradient_steel()
+
+
+static func gradient_steel() -> Gradient:
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
 	ramp.colors = PackedColorArray([
@@ -111,10 +119,71 @@ static func default_gradient() -> Gradient:
 	return ramp
 
 
-## A flat arc ribbon in the model's side plane (x = 0), following the mesh
-## convention above. Angles in degrees: 0 = forward (+Z), 90 = up (+Y).
+## Image 5 stylized Poison slash gradient (deep forest -> emerald -> neon mint rim).
+static func gradient_poison() -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.28, 0.68, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(0.04, 0.18, 0.11, 0.0),
+		Color(0.08, 0.52, 0.31, 0.82),
+		Color(0.18, 0.92, 0.62, 0.96),
+		Color(0.76, 1.0, 0.90, 1.0),
+	])
+	return ramp
+
+
+static func gradient_shadow() -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.72, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(0.12, 0.03, 0.24, 0.0),
+		Color(0.36, 0.12, 0.72, 0.86),
+		Color(0.68, 0.36, 1.0, 0.96),
+		Color(0.95, 0.84, 1.0, 1.0),
+	])
+	return ramp
+
+
+static func gradient_electric() -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.28, 0.68, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(0.24, 0.18, 0.74, 0.0),
+		Color(0.32, 0.64, 1.0, 0.86),
+		Color(0.64, 0.88, 1.0, 0.98),
+		Color(1.0, 1.0, 1.0, 1.0),
+	])
+	return ramp
+
+
+static func gradient_fire() -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(0.55, 0.08, 0.04, 0.0),
+		Color(0.95, 0.32, 0.08, 0.85),
+		Color(1.0, 0.76, 0.24, 0.96),
+		Color(1.0, 0.97, 0.82, 1.0),
+	])
+	return ramp
+
+
+static func gradient_frost() -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(0.14, 0.26, 0.58, 0.0),
+		Color(0.30, 0.68, 0.96, 0.84),
+		Color(0.72, 0.94, 1.0, 0.96),
+		Color(1.0, 1.0, 1.0, 1.0),
+	])
+	return ramp
+
+
+## A slightly cambered 3D arc ribbon in the model's side plane (x = 0), following
+## the mesh convention above. Angles in degrees: 0 = forward (+Z), 90 = up (+Y).
 static func build_arc(center: Vector3, start_degrees: float, end_degrees: float,
-		inner_radius: float, outer_radius: float, segments: int) -> ArrayMesh:
+		inner_radius: float, outer_radius: float, segments: int, camber: float = 0.14) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -123,8 +192,10 @@ static func build_arc(center: Vector3, start_degrees: float, end_degrees: float,
 		var u := float(i) / segments
 		var angle := deg_to_rad(lerpf(start_degrees, end_degrees, u))
 		var direction := Vector3(0.0, sin(angle), cos(angle))
-		vertices.append(center + direction * inner_radius)
-		vertices.append(center + direction * outer_radius)
+		var mid_arc := sin(u * PI)
+		var x_bow := camber * mid_arc
+		vertices.append(center + direction * inner_radius + Vector3(-x_bow * 0.35, 0.0, 0.0))
+		vertices.append(center + direction * outer_radius + Vector3(x_bow, 0.0, 0.0))
 		normals.append(Vector3.RIGHT)
 		normals.append(Vector3.RIGHT)
 		uvs.append(Vector2(u, 0.0))

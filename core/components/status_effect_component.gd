@@ -269,10 +269,13 @@ func _try_spread_burn(on_death: bool) -> void:
 	)
 
 	var share_stacks := maxi(1, int(ceil(float(burn_stacks) * 0.5))) if on_death else 1
+	var fx_parent := get_tree().current_scene if get_tree().current_scene else get_tree().root
 	for i in mini(spread_targets, candidates.size()):
 		var target := candidates[i]["node"] as Node3D
 		var target_status := StatusEffectComponent.ensure(target)
 		target_status.apply_burn(share_stacks, burn_dps_per_stack, BURN_BASE_DURATION * 0.75, burn_source)
+		if fx_parent:
+			DotSpreadTendril3D.spawn(fx_parent, origin + Vector3(0.0, 0.95, 0.0), target, DotSpreadTendril3D.Style.BURN, 0.34)
 
 
 func _update_visual_indicator() -> void:

@@ -19,7 +19,7 @@ enum State { LOCOMOTION, ATTACK, SWORD_DASH, DODGE, BLOCK, HURT, DEATH }
 @export var dodge_speed: float = 11.0
 @export var dodge_duration: float = 0.28
 @export var dodge_invulnerability: float = 0.24
-@export var dodge_cooldown: float = 0.45
+@export var dodge_cooldown: float = 0.0
 
 @export_group("Combat")
 @export var weapon: WeaponData = preload("res://data/items/sword.tres")
@@ -65,6 +65,7 @@ enum State { LOCOMOTION, ATTACK, SWORD_DASH, DODGE, BLOCK, HURT, DEATH }
 
 var outfit: CharacterOutfit
 var time: TimeScaleComponent
+var passives: PassiveLoadoutComponent
 
 ## Unit XZ facing vector (read by DefenseController for frontal guard checks).
 var facing_dir: Vector3 = Vector3.BACK
@@ -78,6 +79,7 @@ var last_hit: HitboxComponent
 
 var _current_attack: AttackData
 var _attack_frame: float = 0.0
+var _hitbox_activated_this_attack: bool = false
 var _slash_spawned: bool = false
 var _vfx_triggered: bool = false
 var _attack_vfx_handle: Node = null
@@ -103,6 +105,16 @@ func _ready() -> void:
 	outfit = _find_outfit()
 	time = TimeScaleComponent.ensure(self)
 	time.scale_changed.connect(_on_time_scale_changed)
+	passives = get_node_or_null(^"PassiveLoadout") as PassiveLoadoutComponent
+	if passives == null:
+		passives = PassiveLoadoutComponent.new()
+		passives.name = &"PassiveLoadout"
+		add_child(passives)
+	if cards:
+		passives.sync_from_levels(cards.passive_levels)
+	var feedback := HitFeedbackService.get_service(self)
+	if feedback and feedback.is_bullet_time_active():
+		time.set_world_scale(feedback.get_player_time_scale())
 	health.damaged.connect(_on_damaged)
 	health.died.connect(_on_died)
 	if hitbox:
@@ -246,6 +258,7 @@ func _enter_attack() -> void:
 	_attack_buffer = 0.0
 	_combo_queued = false
 	_attack_frame = 0.0
+	_hitbox_activated_this_attack = false
 	_slash_spawned = false
 	_vfx_triggered = false
 
@@ -264,6 +277,7 @@ func _enter_attack() -> void:
 
 
 func _tick_attack(dt: float) -> void:
+	var prev_frame := _attack_frame
 	_attack_frame += dt * AttackData.FPS * _get_attack_speed_multiplier()
 	var atk := _current_attack
 
@@ -276,8 +290,12 @@ func _tick_attack(dt: float) -> void:
 		atk.vfx.on_attack_trigger(self, atk, time, _attack_vfx_handle)
 		_attack_vfx_handle = null
 
-	if atk.is_active_at(_attack_frame):
+	var skipped_active := not _hitbox_activated_this_attack \
+		and prev_frame < float(atk.get_committed_frames()) \
+		and _attack_frame >= float(atk.startup_frames)
+	if atk.is_active_at(_attack_frame) or skipped_active:
 		_enable_attack_hitbox(atk)
+		_hitbox_activated_this_attack = true
 	else:
 		hitbox.deactivate()
 
@@ -332,6 +350,7 @@ func _try_start_sword_dash() -> void:
 	state = State.SWORD_DASH
 	_current_attack = sword_dash
 	_attack_frame = 0.0
+	_hitbox_activated_this_attack = false
 	_slash_spawned = false
 	_vfx_triggered = false
 	_combo_queued = false
@@ -353,6 +372,7 @@ func _try_start_sword_dash() -> void:
 
 
 func _tick_sword_dash(dt: float) -> void:
+	var prev_frame := _attack_frame
 	_attack_frame += dt * AttackData.FPS * _get_attack_speed_multiplier()
 	var atk := _current_attack
 	var committed := atk.get_committed_frames()
@@ -366,8 +386,12 @@ func _tick_sword_dash(dt: float) -> void:
 		atk.vfx.on_attack_trigger(self, atk, time, _attack_vfx_handle)
 		_attack_vfx_handle = null
 
-	if atk.is_active_at(_attack_frame):
+	var skipped_active := not _hitbox_activated_this_attack \
+		and prev_frame < float(committed) \
+		and _attack_frame >= float(atk.startup_frames)
+	if atk.is_active_at(_attack_frame) or skipped_active:
 		_enable_attack_hitbox(atk)
+		_hitbox_activated_this_attack = true
 	else:
 		hitbox.deactivate()
 		defense.dash_guard_active = false
@@ -409,7 +433,8 @@ func _end_sword_dash() -> void:
 func _try_start_dodge() -> void:
 	if _dodge_cd > 0.0 or state == State.DODGE or state == State.HURT or state == State.DEATH:
 		return
-	if state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
+	var can_cancel_any := cards != null and cards.dodge_cancels_any_frame
+	if not can_cancel_any and state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
 		return
 
 	_exit_current_state()
@@ -429,7 +454,8 @@ func _try_start_dodge() -> void:
 
 func _tick_dodge(dt: float) -> void:
 	_dodge_elapsed += dt
-	is_invulnerable = _dodge_elapsed < dodge_invulnerability
+	var eff_iframes := dodge_duration if (cards and cards.full_dodge_iframes) else dodge_invulnerability
+	is_invulnerable = _dodge_elapsed < eff_iframes
 
 	if _dodge_elapsed >= dodge_duration:
 		is_invulnerable = false
@@ -497,11 +523,13 @@ func _enable_attack_hitbox(atk: AttackData) -> void:
 	var base_dmg := weapon.base_damage if weapon else 18.0
 	var final_dmg := base_dmg * atk.damage_multiplier
 	var is_crit := false
+	var crit_tiers := 0
 	var kb := atk.knockback
 	if cards:
 		var rolled := cards.roll_melee_hit(base_dmg, atk.damage_multiplier)
 		final_dmg = float(rolled.get("damage", final_dmg))
 		is_crit = bool(rolled.get("is_crit", false))
+		crit_tiers = int(rolled.get("crit_tiers", 0))
 		kb = Vector3(kb.x, kb.y, kb.z * cards.knockback_multiplier)
 	hitbox.activate(final_dmg, kb, atk.hitbox_offset, atk.hitbox_size, facing_dir)
 	hitbox.hit_stop = atk.hit_stop
@@ -511,10 +539,23 @@ func _enable_attack_hitbox(atk: AttackData) -> void:
 		hitbox.hit_spark_tint = atk.vfx.hit_spark_tint
 		hitbox.suppress_default_hit_spark = atk.vfx.suppress_default_hit_spark
 
+	var elem := atk.element
+	if cards and not cards.weapon_infusion.is_empty():
+		elem = cards.weapon_infusion
+	var ability_id := &"sword_dash" if state == State.SWORD_DASH else &"sword_combo"
+	var ctx := HitContext.create(self, ability_id, &"melee", elem, 0)
+	ctx.is_heavy_finisher = atk.is_heavy_finisher
+	ctx.crit_tiers = crit_tiers
+	ctx.status_element = atk.status_element if not atk.status_element.is_empty() else (elem if elem != &"physical" else &"")
+	ctx.status_amount = atk.status_amount if atk.status_amount > 0.0 else (30.0 if not ctx.status_element.is_empty() else 0.0)
+	hitbox.hit_context = ctx
+
 
 func _on_hitbox_landed(target: Node) -> void:
 	if cards and hitbox:
 		cards.notify_attack_hit(self, target, hitbox.damage)
+	if hitbox and hitbox.hit_context:
+		ReactionResolver.resolve_hit(self, target, hitbox.damage, hitbox.hit_context)
 	if _current_attack and _current_attack.vfx and hitbox:
 		var contact := hitbox.global_position
 		if target is Node3D:

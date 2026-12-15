@@ -87,6 +87,10 @@ func refresh() -> void:
 	var crit_dmg := cards.crit_damage_multiplier if cards else 1.5
 	var kb_mult := cards.knockback_multiplier if cards else 1.0
 	var lifesteal := cards.lifesteal_percent if cards else 0.0
+	var proj := cards.bonus_projectiles if cards else 0
+	var bounces := cards.bonus_lightning_bounces if cards else 0
+	var spread_r := cards.dot_spread_radius if cards else 0.0
+	var spread_t := cards.dot_spread_targets if cards else 0
 
 	_offense_rows["melee_damage"].text = "%.1f  (%.0f%+.0f × %d%%)" % [
 		eff_dmg, base_dmg, flat_dmg, roundi(dmg_mult * 100.0)
@@ -97,6 +101,9 @@ func refresh() -> void:
 	_offense_rows["crit_damage"].text = "%d%%" % roundi(crit_dmg * 100.0)
 	_offense_rows["knockback"].text = "%d%%" % roundi(kb_mult * 100.0)
 	_offense_rows["lifesteal"].text = "%d%%" % roundi(lifesteal * 100.0)
+	_offense_rows["projectiles"].text = "+%d" % proj
+	_offense_rows["lightning_bounces"].text = "+%d" % bounces
+	_offense_rows["dot_spread"].text = "+%.1fm / +%d" % [spread_r, spread_t]
 
 	# --- Defense & Vitals ---
 	if health:
@@ -134,7 +141,13 @@ func refresh() -> void:
 		_utility_rows["xp"].text = "-"
 		_utility_rows["xp_gain"].text = "100%"
 	_utility_rows["dodge_cd"].text = "%.2f s" % dodge_cd
+	var dodge_win := player.defense.get_effective_perfect_dodge_window() if player.defense else 0.18
+	var bt_dur := player.defense.get_effective_bullet_time_duration() if player.defense else 1.15
+	_utility_rows["dodge_window"].text = "%.2f s  •  BT %.2f s" % [dodge_win, bt_dur]
 	_utility_rows["dash_cost"].text = "%.2f s  •  %d MP" % [dash_cd, roundi(dash_mp)]
+	var shatters := cards.shatter_count if cards else 0
+	var plasmas := cards.plasma_count if cards else 0
+	_utility_rows["reactions"].text = "Shatter %d  •  Plasma %d" % [shatters, plasmas]
 
 	# Rebuild collected card pills only when card count changes
 	if total_cards != _last_card_count:
@@ -268,6 +281,9 @@ func _build_ui() -> void:
 		["crit_damage", "Crit Damage"],
 		["knockback", "Knockback"],
 		["lifesteal", "Lifesteal"],
+		["projectiles", "Bonus Projectiles"],
+		["lightning_bounces", "Lightning Bounces"],
+		["dot_spread", "DoT Spread"],
 	], _offense_rows)
 
 	_build_section(cols, "DEFENSE", Color(0.42, 0.74, 0.98), [
@@ -286,7 +302,9 @@ func _build_ui() -> void:
 		["xp", "XP Progress"],
 		["xp_gain", "XP Gain"],
 		["dodge_cd", "Dodge Cooldown"],
+		["dodge_window", "Perfect Dodge"],
 		["dash_cost", "Sword Dash"],
+		["reactions", "Reactions"],
 	], _utility_rows)
 
 	var divider2 := HSeparator.new()

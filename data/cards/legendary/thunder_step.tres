@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"thunder_step"
+title = "Thunder Step"
+rarity = 2
+flavor_text = "Dodge the hit. Let the sky answer back."
+bonus_lightning_bounces = 1
+perfect_dodge_window_bonus = 0.05
+trigger_effect_id = &"perfect_dodge_lightning"
+trigger_effect_summary = "ON PERFECT DODGE: Lightning strikes all nearby enemies (applies Shock & chains)."

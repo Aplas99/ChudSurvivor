@@ -18,6 +18,12 @@ var collected_cards: Array[CardData] = []
 var card_stacks: Dictionary[StringName, int] = {}
 ## Stack counts of active Red special_effect_id hooks.
 var red_effects: Dictionary[StringName, int] = {}
+## Stack counts of active all-rarity trigger_effect_id hooks.
+var trigger_effects: Dictionary[StringName, int] = {}
+## Active passive ability levels unlocked/upgraded by cards.
+var passive_levels: Dictionary[StringName, int] = {}
+## Active weapon infusion element (empty = default weapon element).
+var weapon_infusion: StringName = &""
 
 # Base values captured on _ready() before any card modifiers apply.
 var _base_max_health: float = 100.0
@@ -46,11 +52,31 @@ var bonus_mana_regen: float = 0.0
 var move_speed_multiplier: float = 1.0
 var xp_gain_multiplier: float = 1.0
 
+# Uncapped multi-hit, spread, passive, and Bullet Time scaling stats.
+var bonus_projectiles: int = 0
+var bonus_lightning_bounces: int = 0
+var dot_spread_radius: float = 0.0
+var dot_spread_targets: int = 0
+var perfect_dodge_window_bonus: float = 0.0
+var bullet_time_duration_bonus: float = 0.0
+var passive_power_multiplier: float = 1.0
+var passive_radius_flat: float = 0.0
+
 # Rule-breaking flags toggled by RedCardEffects.
 var force_zero_armor: bool = false
 var zero_dodge_cooldown: bool = false
+var dodge_cancels_any_frame: bool = false
+var full_dodge_iframes: bool = false
 var zero_sword_dash_cooldown: bool = false
 var free_sword_dash: bool = false
+
+# Run telemetry for elemental reactions.
+var shatter_count: int = 0
+var plasma_count: int = 0
+var reaction_damage_total: float = 0.0
+
+# PRD smoother for fractional crit rolls (eliminates early crit dry streaks).
+var _crit_prd: PityRoll = PityRoll.new()
 
 
 func _ready() -> void:
@@ -67,6 +93,10 @@ func add_card(card: CardData) -> void:
 	card_stacks[key] = next_stacks
 	if not card.special_effect_id.is_empty():
 		red_effects[card.special_effect_id] = int(red_effects.get(card.special_effect_id, 0)) + 1
+	if not card.trigger_effect_id.is_empty():
+		trigger_effects[card.trigger_effect_id] = int(trigger_effects.get(card.trigger_effect_id, 0)) + 1
+	if not card.passive_grant_id.is_empty():
+		passive_levels[card.passive_grant_id] = int(passive_levels.get(card.passive_grant_id, 0)) + 1
 
 	recalculate_stats(true)
 	card_added.emit(card, next_stacks)
@@ -84,6 +114,26 @@ func has_red_effect(effect_id: StringName) -> bool:
 
 func get_red_effect_stacks(effect_id: StringName) -> int:
 	return int(red_effects.get(effect_id, 0))
+
+
+func has_trigger_effect(effect_id: StringName) -> bool:
+	return int(trigger_effects.get(effect_id, 0)) > 0
+
+
+func get_trigger_effect_stacks(effect_id: StringName) -> int:
+	return int(trigger_effects.get(effect_id, 0))
+
+
+func has_passive(passive_id: StringName) -> bool:
+	return int(passive_levels.get(passive_id, 0)) > 0
+
+
+func record_reaction(kind: StringName, damage: float) -> void:
+	reaction_damage_total += maxf(damage, 0.0)
+	if kind == &"shatter":
+		shatter_count += 1
+	elif kind == &"plasma":
+		plasma_count += 1
 
 
 func recalculate_stats(heal_hp_gain: bool = true) -> void:
@@ -107,8 +157,20 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 	move_speed_multiplier = 1.0
 	xp_gain_multiplier = 1.0
 
+	bonus_projectiles = 0
+	bonus_lightning_bounces = 0
+	dot_spread_radius = 0.0
+	dot_spread_targets = 0
+	perfect_dodge_window_bonus = 0.0
+	bullet_time_duration_bonus = 0.0
+	passive_power_multiplier = 1.0
+	passive_radius_flat = 0.0
+	weapon_infusion = &""
+
 	force_zero_armor = false
 	zero_dodge_cooldown = false
+	dodge_cancels_any_frame = false
+	full_dodge_iframes = false
 	zero_sword_dash_cooldown = false
 	free_sword_dash = false
 
@@ -133,6 +195,17 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 		move_speed_multiplier += card.move_speed_percent
 		xp_gain_multiplier += card.xp_gain_percent
 
+		bonus_projectiles += card.bonus_projectiles
+		bonus_lightning_bounces += card.bonus_lightning_bounces
+		dot_spread_radius += card.dot_spread_radius
+		dot_spread_targets += card.dot_spread_targets
+		perfect_dodge_window_bonus += card.perfect_dodge_window_bonus
+		bullet_time_duration_bonus += card.bullet_time_duration_bonus
+		passive_power_multiplier += card.passive_power_percent
+		passive_radius_flat += card.passive_radius_flat
+		if not card.infusion_element.is_empty():
+			weapon_infusion = card.infusion_element
+
 	# Apply Red-card rule-breaking overrides last.
 	RedCardEffects.modify_final_stats(self)
 
@@ -145,21 +218,30 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 	lifesteal_percent = maxf(lifesteal_percent, 0.0)
 	move_speed_multiplier = maxf(move_speed_multiplier, 0.1)
 	xp_gain_multiplier = maxf(xp_gain_multiplier, 0.1)
+	bonus_projectiles = maxi(bonus_projectiles, 0)
+	bonus_lightning_bounces = maxi(bonus_lightning_bounces, 0)
+	dot_spread_radius = maxf(dot_spread_radius, 0.0)
+	dot_spread_targets = maxi(dot_spread_targets, 0)
+	perfect_dodge_window_bonus = maxf(perfect_dodge_window_bonus, 0.0)
+	bullet_time_duration_bonus = maxf(bullet_time_duration_bonus, 0.0)
+	passive_power_multiplier = maxf(passive_power_multiplier, 0.1)
+	passive_radius_flat = maxf(passive_radius_flat, 0.0)
 
 	_push_to_components(heal_hp_gain)
 	stats_updated.emit()
 
 
 ## Computes melee hit damage including flat bonus, % bonus, and uncapped crit tiers.
-## Crit chance above 100% guarantees crits and rolls for multi-tier over-crits.
+## Crit chance above 100% guarantees crits and rolls for multi-tier over-crits
+## using flat-increment PRD smoothing on the fractional remainder.
 ## Returns {"damage": float, "is_crit": bool, "crit_tiers": int}.
-func roll_melee_hit(base_damage: float, attack_multiplier: float = 1.0) -> Dictionary:
+func roll_melee_hit(base_damage: float, attack_multiplier: float = 1.0, rng: RandomNumberGenerator = null) -> Dictionary:
 	var dmg := (base_damage + melee_damage_flat) * attack_multiplier * melee_damage_multiplier
 	var crit_tiers := 0
 	if crit_chance > 0.0:
 		crit_tiers = int(floor(crit_chance))
 		var remainder := crit_chance - float(crit_tiers)
-		if remainder > 0.0 and randf() < remainder:
+		if remainder > 0.0 and _crit_prd.roll_prd(remainder, rng):
 			crit_tiers += 1
 	if crit_tiers > 0:
 		var bonus_per_tier := maxf(crit_damage_multiplier - 1.0, 0.0)
@@ -187,6 +269,7 @@ func get_effective_move_speed() -> float:
 func notify_attack_hit(player: Player3D, target: Node, damage_dealt: float) -> void:
 	if lifesteal_percent > 0.0 and health and damage_dealt > 0.0:
 		health.heal(damage_dealt * lifesteal_percent)
+	CardTriggerDispatcher.on_attack_hit(player, self, target, damage_dealt)
 	RedCardEffects.on_attack_hit(player, self, target, damage_dealt)
 
 
@@ -195,14 +278,17 @@ func notify_player_hurt(player: Player3D, damage_taken: float, from_hitbox: Hitb
 
 
 func notify_parry(player: Player3D, from_hitbox: HitboxComponent) -> void:
+	CardTriggerDispatcher.on_parry(player, self, from_hitbox)
 	RedCardEffects.on_parry(player, self, from_hitbox)
 
 
 func notify_perfect_dodge(player: Player3D, from_hitbox: HitboxComponent) -> void:
+	CardTriggerDispatcher.on_perfect_dodge(player, self, from_hitbox)
 	RedCardEffects.on_perfect_dodge(player, self, from_hitbox)
 
 
 func notify_enemy_killed(player: Player3D, enemy: Node) -> void:
+	CardTriggerDispatcher.on_enemy_killed(player, self, enemy)
 	RedCardEffects.on_enemy_killed(player, self, enemy)
 
 
@@ -214,6 +300,8 @@ func import_cards(cards: Array[CardData]) -> void:
 	collected_cards.clear()
 	card_stacks.clear()
 	red_effects.clear()
+	trigger_effects.clear()
+	passive_levels.clear()
 	for card in cards:
 		if card == null:
 			continue
@@ -222,6 +310,10 @@ func import_cards(cards: Array[CardData]) -> void:
 		card_stacks[key] = int(card_stacks.get(key, 0)) + 1
 		if not card.special_effect_id.is_empty():
 			red_effects[card.special_effect_id] = int(red_effects.get(card.special_effect_id, 0)) + 1
+		if not card.trigger_effect_id.is_empty():
+			trigger_effects[card.trigger_effect_id] = int(trigger_effects.get(card.trigger_effect_id, 0)) + 1
+		if not card.passive_grant_id.is_empty():
+			passive_levels[card.passive_grant_id] = int(passive_levels.get(card.passive_grant_id, 0)) + 1
 	recalculate_stats(false)
 
 
@@ -257,6 +349,10 @@ func _push_to_components(heal_hp_gain: bool) -> void:
 
 	if experience:
 		experience.xp_gain_multiplier = xp_gain_multiplier
+
+	var parent_player := get_parent() as Player3D
+	if parent_player and parent_player.passives:
+		parent_player.passives.sync_from_levels(passive_levels)
 
 
 static func _card_key(card: CardData) -> StringName:

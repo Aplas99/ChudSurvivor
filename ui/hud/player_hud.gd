@@ -41,7 +41,7 @@ func _ready() -> void:
 	settings.outline_size = 4
 	settings.outline_color = BACK_COLOR
 	_hint_label.label_settings = settings
-	_hint_label.position = MARGIN + Vector2(0, BAR_SIZE.y * 2 + XP_BAR_HEIGHT + 28)
+	_hint_label.position = MARGIN + Vector2(0, BAR_SIZE.y * 2 + XP_BAR_HEIGHT + 54)
 	_hint_label.text = "LMB/Space: Combo  |  RMB/K: Block/Parry  |  Shift: Dodge  |  F: Dash  |  Tab: Stats  |  C: Swap  |  Esc: Pause"
 	add_child(_hint_label)
 
@@ -114,6 +114,40 @@ func _draw_bars() -> void:
 			XP_COLOR,
 			"LV %d   XP %d / %d" % [xp.level, roundi(xp.current_xp), roundi(xp.xp_to_next)],
 			11
+		)
+		y += XP_BAR_HEIGHT + 10.0
+
+	# Passive ability slots (2 slots: Frost Orbit / Burn Aura)
+	if player.passives:
+		var slot_w := 134.0
+		var slot_h := 22.0
+		var font := ThemeDB.fallback_font
+		for i in player.passives.max_slots:
+			var sx := MARGIN.x + float(i) * (slot_w + 12.0)
+			var rect := Rect2(Vector2(sx, y), Vector2(slot_w, slot_h))
+			_canvas.draw_rect(rect, BACK_COLOR)
+			if i < player.passives.equipped_ids.size():
+				var pid := player.passives.equipped_ids[i]
+				var lvl := player.passives.get_passive_level(pid)
+				var accent := Color(0.32, 0.78, 1.0, 0.9) if pid == &"frost_orbit" else Color(1.0, 0.45, 0.18, 0.9)
+				_canvas.draw_rect(Rect2(Vector2(sx, y), Vector2(4.0, slot_h)), accent)
+				var label_name := String(pid).replace("_", " ").capitalize()
+				_canvas.draw_string(font, Vector2(sx + 10.0, y + 15.0), "%s Lv%d" % [label_name, lvl], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.94))
+			else:
+				_canvas.draw_string(font, Vector2(sx + 8.0, y + 15.0), "Passive Slot %d" % (i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.65, 0.68, 0.75, 0.65))
+
+	# Live Bullet Time bar
+	var feedback := HitFeedbackService.get_service(self)
+	if feedback and feedback.is_bullet_time_active():
+		var rem := feedback.get_bullet_time_remaining()
+		var max_bt := player.defense.get_effective_bullet_time_duration() if player.defense else 1.15
+		_draw_bar(
+			Vector2(MARGIN.x, y + 30.0),
+			Vector2(BAR_SIZE.x, 12.0),
+			rem / maxf(max_bt, 0.1),
+			Color(0.35, 0.88, 1.0),
+			"BULLET TIME  %.2fs" % rem,
+			10
 		)
 
 

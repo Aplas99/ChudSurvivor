@@ -51,6 +51,9 @@ var _spawn_timer: float = 0.0
 var _wave_timer: float = 0.0
 var _pending_spawns: int = 0
 var _initial_burst_done: bool = false
+var _variant_bag: MarbleBag = MarbleBag.new()
+var _bag_wave: int = -1
+var wave_rng: RandomNumberGenerator = null
 
 
 func _ready() -> void:
@@ -158,26 +161,37 @@ func _materialize_enemy(at: Vector3, variant: Dictionary) -> void:
 
 
 func _roll_variant() -> Dictionary:
-	var roll := randf()
-	# Wave 1 introduces Shamblers & occasional Runners; Wave 2+ unlocks Brutes.
-	if current_wave >= 2 and roll < 0.22:
+	# Per-wave Marble Bag (draw without replacement) eliminates unfair all-Brute spikes
+	# while preserving unpredictable spawn order.
+	if _bag_wave != current_wave or _variant_bag.is_empty():
+		_bag_wave = current_wave
+		if current_wave >= 2:
+			_variant_bag.set_entries({&"shambler": 4, &"runner": 3, &"brute": 2})
+		else:
+			_variant_bag.set_entries({&"shambler": 5, &"runner": 3})
+		_variant_bag.refill(wave_rng)
+
+	var kind: StringName = _variant_bag.draw(wave_rng)
+	if kind == &"brute":
 		return {
 			"name": "Brute",
 			"scale": 1.24,
 			"hp_mult": 1.65,
 			"speed_mult": 0.85,
 			"damage_mult": 1.35,
+			"xp_mult": 1.5,
 			"tint": Color(0.88, 0.56, 0.52, 1.0),
 			"portal_color": Color(3.0, 0.75, 0.55, 1.0),
 			"portal_radius": 1.15,
 		}
-	if roll < 0.48:
+	if kind == &"runner":
 		return {
 			"name": "Runner",
 			"scale": 0.9,
 			"hp_mult": 0.75,
 			"speed_mult": 1.35,
 			"damage_mult": 0.9,
+			"xp_mult": 0.9,
 			"tint": Color(0.55, 0.92, 0.85, 1.0),
 			"portal_color": Color(0.55, 2.5, 2.8, 1.0),
 			"portal_radius": 0.82,
@@ -188,6 +202,7 @@ func _roll_variant() -> Dictionary:
 		"hp_mult": 1.0,
 		"speed_mult": 1.0,
 		"damage_mult": 1.0,
+		"xp_mult": 1.0,
 		"tint": Color(0.68, 0.88, 0.62, 1.0),
 		"portal_color": Color(0.75, 2.6, 0.85, 1.0),
 		"portal_radius": 0.95,
@@ -199,9 +214,11 @@ func _apply_variant(enemy: Node3D, variant: Dictionary) -> void:
 		return
 	var z := enemy as Zombie3D
 	var wave_hp_scale := 1.0 + (current_wave - 1) * 0.15
+	var wave_xp_scale := 1.0 + (current_wave - 1) * 0.12
 	z.walk_speed *= float(variant["speed_mult"])
 	z.chase_speed *= float(variant["speed_mult"])
 	z.attack_damage *= float(variant["damage_mult"])
+	z.xp_reward = roundf(z.xp_reward * float(variant.get("xp_mult", 1.0)) * wave_xp_scale)
 	z.aggro_range = maxf(z.aggro_range, 16.0)
 	z.tint_color = variant["tint"]
 	z._apply_tint()

@@ -33,6 +33,10 @@ var parry_hit_stop: float = 0.08
 var parry_screen_shake: float = 0.45
 
 var _slow_until_usec: int = 0
+var _bullet_time_until_usec: int = 0
+var _bullet_time_enemy_scale: float = 1.0
+var _bullet_time_player_scale: float = 1.0
+var _bullet_time_cooldown_until_usec: int = 0
 
 
 func _ready() -> void:
@@ -43,14 +47,86 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if get_tree().paused:
 		return
-	if _slow_until_usec > 0 and Time.get_ticks_usec() >= _slow_until_usec:
+	var now := Time.get_ticks_usec()
+	if _slow_until_usec > 0 and now >= _slow_until_usec:
 		_slow_until_usec = 0
 		Engine.time_scale = 1.0
+	if _bullet_time_until_usec > 0:
+		if now >= _bullet_time_until_usec:
+			stop_bullet_time()
+		else:
+			_apply_bullet_time_to_actors()
 
 
 func reset_time_scale() -> void:
 	_slow_until_usec = 0
 	Engine.time_scale = 1.0
+	stop_bullet_time()
+	_bullet_time_cooldown_until_usec = 0
+
+
+func is_bullet_time_active() -> bool:
+	return _bullet_time_until_usec > 0 and Time.get_ticks_usec() < _bullet_time_until_usec
+
+
+func get_bullet_time_remaining() -> float:
+	if not is_bullet_time_active():
+		return 0.0
+	return float(_bullet_time_until_usec - Time.get_ticks_usec()) / 1_000_000.0
+
+
+func get_enemy_time_scale() -> float:
+	return _bullet_time_enemy_scale if is_bullet_time_active() else 1.0
+
+
+func get_player_time_scale() -> float:
+	return _bullet_time_player_scale if is_bullet_time_active() else 1.0
+
+
+## True Bullet Time (Bayonetta / Witch-Time style): slows enemies heavily while
+## keeping the player fast and responsive. Includes a stacking guardrail so
+## zero-cooldown dodging cannot permanently lock the world in slow motion.
+func start_bullet_time(
+		duration: float,
+		enemy_scale: float = 0.25,
+		player_scale: float = 0.92
+) -> bool:
+	if duration <= 0.0:
+		return false
+	var now := Time.get_ticks_usec()
+	# Guardrail: do not infinitely stack while already in Bullet Time or during brief lockout.
+	if is_bullet_time_active() or now < _bullet_time_cooldown_until_usec:
+		return false
+	var clamped_dur := clampf(duration, 0.15, 6.0)
+	_bullet_time_enemy_scale = clampf(enemy_scale, 0.05, 1.0)
+	_bullet_time_player_scale = clampf(player_scale, 0.2, 1.5)
+	_bullet_time_until_usec = now + int(clamped_dur * 1_000_000.0)
+	_apply_bullet_time_to_actors()
+	return true
+
+
+func stop_bullet_time() -> void:
+	if _bullet_time_until_usec > 0:
+		_bullet_time_cooldown_until_usec = Time.get_ticks_usec() + 250_000
+	_bullet_time_until_usec = 0
+	_bullet_time_enemy_scale = 1.0
+	_bullet_time_player_scale = 1.0
+	_apply_bullet_time_to_actors()
+
+
+func _apply_bullet_time_to_actors() -> void:
+	if not is_inside_tree():
+		return
+	var enemy_s := _bullet_time_enemy_scale if _bullet_time_until_usec > 0 else 1.0
+	var player_s := _bullet_time_player_scale if _bullet_time_until_usec > 0 else 1.0
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		var ts := TimeScaleComponent.find(enemy)
+		if ts:
+			ts.set_world_scale(enemy_s)
+	for p in get_tree().get_nodes_in_group(&"player"):
+		var ts := TimeScaleComponent.find(p)
+		if ts:
+			ts.set_world_scale(player_s)
 
 
 func report_hit(hitbox: HitboxComponent, hurtbox: Area3D) -> void:

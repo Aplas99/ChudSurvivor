@@ -56,7 +56,13 @@ func get_damage_reduction_percent() -> float:
 func compute_mitigated_damage(raw_amount: float) -> float:
 	if raw_amount <= 0.0:
 		return 0.0
-	return maxf(raw_amount * get_total_damage_multiplier(), 0.0)
+	var amp := 1.0
+	var parent_node := get_parent()
+	if parent_node != null:
+		var st := StatusEffectComponent.find(parent_node)
+		if st != null:
+			amp = st.get_incoming_damage_multiplier()
+	return maxf(raw_amount * amp * get_total_damage_multiplier(), 0.0)
 
 
 func set_max_health(new_max: float, heal_delta: bool = true) -> void:

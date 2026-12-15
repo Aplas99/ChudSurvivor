@@ -26,6 +26,7 @@ var spawned_enemies: Array[Node3D] = []
 var hud: PlayerHud
 var card_draft: CardDraftOverlay
 var pause_menu: PauseMenu
+var run_rng: RunRng = RunRng.new()
 
 var _actors_root: Node3D
 var _using_male: bool = false
@@ -53,6 +54,8 @@ func _ready() -> void:
 		card_draft = CardDraftOverlay.new()
 		card_draft.name = "CardDraftOverlay"
 		add_child(card_draft)
+		if card_draft.card_pool:
+			card_draft.card_pool.draft_rng = run_rng.draft_rng
 		card_draft.bind_player(player)
 
 	if enable_pause_menu:
@@ -158,9 +161,11 @@ func _setup_enemy_spawner() -> void:
 		enemy_spawner.spawn_mode = spawn_mode
 		enemy_spawner.actors_root = _actors_root
 		enemy_spawner.marker_container = get_node_or_null(enemy_spawns_path)
+		enemy_spawner.wave_rng = run_rng.wave_rng
 		add_child(enemy_spawner)
 	else:
 		enemy_spawner.actors_root = _actors_root
+		enemy_spawner.wave_rng = run_rng.wave_rng
 		if enemy_spawner.marker_container == null:
 			enemy_spawner.marker_container = get_node_or_null(enemy_spawns_path)
 

@@ -23,6 +23,7 @@ var screen_shake: float = 0.0
 var impact_size: float = 1.0
 var hit_spark_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 var suppress_default_hit_spark: bool = false
+var hit_context: HitContext = null
 
 var hit_targets: Dictionary[Node, bool] = {}
 

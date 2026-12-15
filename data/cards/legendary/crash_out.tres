@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"crash_out"
+title = "Crash Out"
+rarity = 2
+flavor_text = "Unleash every shard and spark at once."
+melee_damage_percent = 0.3
+bonus_projectiles = 2
+bonus_lightning_bounces = 2

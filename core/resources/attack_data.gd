@@ -56,6 +56,12 @@ enum AnimationFit {
 @export_range(0.0, 1.0, 0.05) var screen_shake: float = 0.3
 @export_range(0.5, 2.0, 0.05) var impact_size: float = 1.0
 
+@export_group("Element & Status")
+@export var element: StringName = &"physical"
+@export var is_heavy_finisher: bool = false
+@export var status_element: StringName = &""
+@export var status_amount: float = 0.0
+
 
 func get_committed_frames() -> int:
 	return startup_frames + active_frames

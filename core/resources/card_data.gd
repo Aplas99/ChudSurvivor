@@ -43,6 +43,27 @@ enum Rarity {
 @export var move_speed_percent: float = 0.0
 @export var xp_gain_percent: float = 0.0
 
+@export_group("Build Scaling (Uncapped)")
+@export var bonus_projectiles: int = 0
+@export var bonus_lightning_bounces: int = 0
+@export var dot_spread_radius: float = 0.0
+@export var dot_spread_targets: int = 0
+@export var perfect_dodge_window_bonus: float = 0.0
+@export var bullet_time_duration_bonus: float = 0.0
+@export var passive_power_percent: float = 0.0
+@export var passive_radius_flat: float = 0.0
+
+@export_group("Passives, Infusions & Triggers")
+## Passive ability ID unlocked by this card (e.g. &"frost_orbit", &"burn_aura").
+@export var passive_grant_id: StringName = &""
+## Optional prerequisite passive ID required before this card can be drafted.
+@export var required_passive_id: StringName = &""
+## Optional weapon infusion element (e.g. &"fire", &"frost", &"lightning").
+@export var infusion_element: StringName = &""
+## All-rarity triggered effect ID dispatched to CardTriggerDispatcher (e.g. &"perfect_dodge_lightning").
+@export var trigger_effect_id: StringName = &""
+@export_multiline var trigger_effect_summary: String = ""
+
 @export_group("Red / Game-Breaking")
 ## Identifier dispatched to RedCardEffects for rule-breaking interactions.
 @export var special_effect_id: StringName = &""
@@ -131,6 +152,31 @@ func get_stat_lines() -> PackedStringArray:
 		lines.append("%s%d%% Move Speed" % [_sign_str(move_speed_percent), roundi(move_speed_percent * 100.0)])
 	if not is_zero_approx(xp_gain_percent):
 		lines.append("%s%d%% XP Gain" % [_sign_str(xp_gain_percent), roundi(xp_gain_percent * 100.0)])
+
+	if bonus_projectiles != 0:
+		lines.append("%s%d Projectile%s" % [_sign_str(bonus_projectiles), bonus_projectiles, "s" if absi(bonus_projectiles) != 1 else ""])
+	if bonus_lightning_bounces != 0:
+		lines.append("%s%d Lightning Bounce%s" % [_sign_str(bonus_lightning_bounces), bonus_lightning_bounces, "s" if absi(bonus_lightning_bounces) != 1 else ""])
+	if not is_zero_approx(dot_spread_radius):
+		lines.append("%s%.1fm DoT Spread Radius" % [_sign_str(dot_spread_radius), dot_spread_radius])
+	if dot_spread_targets != 0:
+		lines.append("%s%d DoT Spread Target%s" % [_sign_str(dot_spread_targets), dot_spread_targets, "s" if absi(dot_spread_targets) != 1 else ""])
+	if not is_zero_approx(perfect_dodge_window_bonus):
+		lines.append("%s%.2fs Perfect Dodge Window" % [_sign_str(perfect_dodge_window_bonus), perfect_dodge_window_bonus])
+	if not is_zero_approx(bullet_time_duration_bonus):
+		lines.append("%s%.2fs Bullet Time" % [_sign_str(bullet_time_duration_bonus), bullet_time_duration_bonus])
+	if not is_zero_approx(passive_power_percent):
+		lines.append("%s%d%% Passive Power" % [_sign_str(passive_power_percent), roundi(passive_power_percent * 100.0)])
+	if not is_zero_approx(passive_radius_flat):
+		lines.append("%s%.1fm Passive Radius" % [_sign_str(passive_radius_flat), passive_radius_flat])
+
+	if not passive_grant_id.is_empty():
+		lines.append("PASSIVE: Unlocks / Upgrades %s" % String(passive_grant_id).replace("_", " ").capitalize())
+	if not infusion_element.is_empty():
+		lines.append("INFUSION: Imbues Sword with %s" % String(infusion_element).capitalize())
+	if not trigger_effect_summary.is_empty():
+		for raw_line in trigger_effect_summary.split("\n", false):
+			lines.append(raw_line.strip_edges())
 
 	if not special_effect_summary.is_empty():
 		for raw_line in special_effect_summary.split("\n", false):

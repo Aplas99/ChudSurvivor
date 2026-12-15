@@ -10,4 +10,4 @@ rarity = 3
 flavor_text = "Denial bends the laws of physics."
 lifesteal_percent = 0.25
 special_effect_id = &"infinite_copium"
-special_effect_summary = "GAME-BREAKER: 0s Dodge & Sword Dash cooldown.\nSword Dash costs 0 MP."
+special_effect_summary = "GAME-BREAKER: Dodge cancels any attack frame with full i-frames.\n0s Sword Dash cooldown & costs 0 MP."

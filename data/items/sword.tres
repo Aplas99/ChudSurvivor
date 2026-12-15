@@ -107,6 +107,10 @@ knockback = Vector3(0, 2.2, 7.2)
 hit_stop = 0.085
 screen_shake = 0.6
 impact_size = 1.5
+element = &"physical"
+is_heavy_finisher = true
+status_element = &"lightning"
+status_amount = 50.0
 
 [resource]
 script = ExtResource("1_weapon")

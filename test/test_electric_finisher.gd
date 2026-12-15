@@ -75,11 +75,17 @@ func _test_electric_finisher_flow() -> void:
 	if player == null:
 		return
 
-	# Ensure Attack_3 has ElectricFinisherVfxData attached.
+	# Ensure Attack_3 has ElectricFinisherVfxData and weighty gravitas pacing configured.
 	_assert(player.weapon != null and player.weapon.combo_attacks.size() >= 3, "Sword must have 3 combo attacks")
 	var atk3 := player.weapon.combo_attacks[2]
 	_assert(atk3.vfx is ElectricFinisherVfxData, "Attack_3 should have ElectricFinisherVfxData")
 	_assert(atk3.slash != null and atk3.slash.gradient != null, "Slash_3 should have electric gradient")
+	_assert(atk3.use_weighty_pacing and atk3.get_total_frames() >= 90, "Attack_3 should have weighty pacing and ~0.5s longer total duration")
+	var apex_pace := atk3.get_animation_pace_multiplier(float(atk3.startup_frames) * 0.6)
+	var snap_pace := atk3.get_animation_pace_multiplier(float(atk3.startup_frames) * 0.9)
+	_assert(apex_pace < 0.5 and snap_pace > 1.8, "Attack_3 should slow at apex hang (%.2f) and snap fast into contact (%.2f)" % [apex_pace, snap_pace])
+	_assert(atk3.get_lunge_multiplier(10.0) < 0.5 and atk3.get_lunge_multiplier(float(atk3.startup_frames)) > 1.5,
+		"Attack_3 should brace feet during windup and surge on downswing")
 
 	# Face player along +Z and spawn two deterministic zombies in front so the finisher hits one and chains visually to the other.
 	player.facing_dir = Vector3.BACK
@@ -122,15 +128,15 @@ func _test_electric_finisher_flow() -> void:
 			break
 	_assert(charge_seen, "Attack_3 windup must spawn ElectricCharge3D")
 
-	# Advance into late windup (around frame 20) to capture blade crackle + stepped sky leader bolt!
-	for i in 19:
+	# Advance into late windup (apex hang around frame 34) to capture blade crackle + stepped sky leader bolt!
+	for i in 33:
 		await physics_frame
 	await _capture("01_windup_charge_leader.png")
 
-	# Advance to trigger frame (frame 25+) and verify ElectricStrike3D + ElectricImpact3D spawn!
+	# Advance to trigger frame (frame 45+) and verify ElectricStrike3D + ElectricImpact3D spawn!
 	var strike_seen := false
 	var impact_seen := false
-	for i in 22:
+	for i in 26:
 		await physics_frame
 		if _count_by_script(root, ElectricStrike3D) > 0:
 			strike_seen = true

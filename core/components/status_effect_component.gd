@@ -35,8 +35,7 @@ var shock_timer: float = 0.0
 var _owner_actor: Node3D
 var _health: HealthComponent
 var _time: TimeScaleComponent
-var _indicator_ring: MeshInstance3D
-var _indicator_mat: StandardMaterial3D
+var _status_vfx: StatusVfx3D
 
 
 static func find(actor: Node) -> StatusEffectComponent:
@@ -146,6 +145,8 @@ func apply_chill(amount: float, freeze_duration: float = DEFAULT_FREEZE_DURATION
 		freeze_timer = freeze_duration
 		chill = FREEZE_THRESHOLD
 		frozen_started.emit(freeze_timer)
+		if _owner_actor != null:
+			AudioManager.play_sfx_at(_owner_actor, &"status_freeze", _owner_actor.global_position)
 		_update_visual_indicator()
 		return true
 	_update_visual_indicator()
@@ -277,46 +278,25 @@ func _try_spread_burn(on_death: bool) -> void:
 func _update_visual_indicator() -> void:
 	if _owner_actor == null or not is_inside_tree():
 		return
-	var col := Color(0.0, 0.0, 0.0, 0.0)
-	if is_frozen():
-		col = Color(0.55, 1.9, 3.0, 0.85)
-	elif is_burning():
-		col = Color(3.0, 1.1, 0.25, 0.78)
-	elif is_shocked():
-		col = Color(1.0, 2.2, 3.6, 0.75)
-	elif chill > 10.0:
-		col = Color(0.45, 1.15, 2.1, 0.45)
-
-	if col.a <= 0.01:
+	var any_active := is_frozen() or is_burning() or is_shocked() or chill > 10.0
+	if not any_active:
 		_set_indicator_visible(false)
 		return
-
-	_ensure_indicator_ring()
-	_indicator_ring.visible = true
-	_indicator_mat.albedo_color = col
+	_ensure_status_vfx()
+	_status_vfx.visible = true
+	_status_vfx.sync_state(chill / FREEZE_THRESHOLD, is_frozen(), burn_stacks if is_burning() else 0, shock_stacks if is_shocked() else 0)
 
 
 func _set_indicator_visible(vis: bool) -> void:
-	if is_instance_valid(_indicator_ring):
-		_indicator_ring.visible = vis
+	if is_instance_valid(_status_vfx):
+		if not vis:
+			_status_vfx.clear_all()
+		_status_vfx.visible = vis
 
 
-func _ensure_indicator_ring() -> void:
-	if is_instance_valid(_indicator_ring):
+func _ensure_status_vfx() -> void:
+	if is_instance_valid(_status_vfx):
 		return
-	_indicator_ring = MeshInstance3D.new()
-	_indicator_ring.name = &"StatusRing"
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.44
-	torus.outer_radius = 0.56
-	torus.rings = 24
-	torus.ring_segments = 6
-	_indicator_ring.mesh = torus
-	_indicator_ring.position = Vector3(0.0, 0.08, 0.0)
-	_indicator_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_indicator_mat = StandardMaterial3D.new()
-	_indicator_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_indicator_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_indicator_mat.albedo_color = Color(0.55, 1.9, 3.0, 0.8)
-	_indicator_ring.material_override = _indicator_mat
-	_owner_actor.add_child(_indicator_ring)
+	_status_vfx = StatusVfx3D.new()
+	_status_vfx.name = &"StatusVfx"
+	_owner_actor.add_child(_status_vfx)

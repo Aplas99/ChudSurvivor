@@ -93,15 +93,17 @@ static func _execute_shatter(attacker: Node, target: Node3D, hit_damage: float, 
 	else:
 		_record_reaction(loadout, &"shatter", burst_dmg)
 
+	var shard_count := 4 + maxi(bonus_proj, 0)
+	var nearby := _find_nearby_enemies(target, SHATTER_SHARD_RADIUS, shard_count)
 	var fx_parent := _fx_parent(target)
+	AudioManager.play_sfx_at(target, &"reaction_shatter", target.global_position)
 	if fx_parent:
 		PulseIndicator3D.spawn(fx_parent, target.global_position + Vector3(0.0, 1.25, 0.0), SHATTER_COLOR, "SHATTER!", 1.8)
 		DamageNumber3D.spawn(fx_parent, target.global_position + Vector3(0.0, 1.5, 0.0), burst_dmg, 1.55)
+		ShatterBurst3D.spawn(fx_parent, target.global_position + Vector3(0.0, 0.95, 0.0), nearby, target.global_position.y)
 
 	# Radial ice shards hit up to (4 + bonus_projectiles) nearby enemies.
 	# Shards have depth + 1 and are NOT heavy finishers so they cannot recurse Shatter.
-	var shard_count := 4 + maxi(bonus_proj, 0)
-	var nearby := _find_nearby_enemies(target, SHATTER_SHARD_RADIUS, shard_count)
 	var shard_dmg := maxf(hit_damage * SHATTER_SHARD_DAMAGE_MULT, 8.0)
 	var shard_ctx := ctx.create_child(&"shatter_shard", &"shard", &"frost")
 	shard_ctx.status_element = &"frost"
@@ -137,10 +139,11 @@ static func _execute_plasma(attacker: Node, target: Node3D, hit_damage: float, c
 	var chain_count := 2 + maxi(bonus_bounces, 0)
 	var nearby := _find_nearby_enemies(target, PLASMA_RADIUS, chain_count)
 	var fx_parent := _fx_parent(target)
+	AudioManager.play_sfx_at(target, &"reaction_plasma", target.global_position)
 	if fx_parent:
 		PulseIndicator3D.spawn(fx_parent, target.global_position + Vector3(0.0, 1.25, 0.0), PLASMA_COLOR, "PLASMA!", 1.85)
 		DamageNumber3D.spawn(fx_parent, target.global_position + Vector3(0.0, 1.5, 0.0), burst_dmg, 1.55)
-		ElectricImpact3D.spawn(fx_parent, target.global_position + Vector3(0.0, 1.0, 0.0), target, nearby, 1.45, TimeScaleComponent.find(attacker))
+		PlasmaBlast3D.spawn(fx_parent, target.global_position + Vector3(0.0, 1.0, 0.0), target, nearby, target.global_position.y, TimeScaleComponent.find(attacker))
 
 	var chain_dmg := maxf(hit_damage * PLASMA_CHAIN_DAMAGE_MULT, 8.0)
 	var chain_ctx := ctx.create_child(&"plasma_chain", &"reaction", &"lightning")

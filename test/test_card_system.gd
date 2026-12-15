@@ -97,10 +97,15 @@ func _test_live_level_up_and_cards() -> void:
 	_assert_approx(level.player.experience.current_xp, 5.0, 0.01, "Overflow XP should carry over to 5")
 	_assert(level.card_draft.is_draft_open(), "CardDraftOverlay should open on level-up")
 	_assert(paused, "SceneTree should pause while card draft is open")
+	_assert(level.card_draft.is_input_locked(), "CardDraftOverlay should lock interactive input briefly on open")
+	_assert(not level.card_draft.pick_card_at(0, true), "Interactive click/key pick must be ignored during input lock")
+	_assert(level.card_draft.is_draft_open(), "CardDraftOverlay should remain open after blocked accidental click")
 
-	# Pick card 0
-	var picked_ok := level.card_draft.pick_card_at(0)
-	_assert(picked_ok, "pick_card_at(0) should succeed")
+	# Advance past input lock duration and pick card 0 interactively
+	level.card_draft._process(level.card_draft.input_lock_duration + 0.05)
+	_assert(not level.card_draft.is_input_locked(), "CardDraftOverlay should unlock after input_lock_duration")
+	var picked_ok := level.card_draft.pick_card_at(0, true)
+	_assert(picked_ok, "pick_card_at(0, true) should succeed after unlock")
 	_assert(not level.card_draft.is_draft_open(), "CardDraftOverlay should close after picking")
 	_assert(not paused, "SceneTree should unpause after picking")
 	_assert(level.player.cards.collected_cards.size() == 1, "Player loadout should contain 1 picked card")

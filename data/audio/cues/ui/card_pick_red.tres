@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SfxCue" format=3]
+
+[ext_resource type="Script" path="res://core/resources/sfx_cue.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/card_pick_red.wav" id="2_s1"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"card_pick_red"
+streams = Array[AudioStream]([ExtResource("2_s1")])
+bus = "UI"
+spatial = false
+volume_db = -1.0
+volume_jitter_db = 0.0
+pitch_scale = 1.0
+pitch_jitter = 0.0
+cooldown_sec = 0.08
+max_voices = 2
+priority = 10
+affected_by_bullet_time = false

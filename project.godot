@@ -15,9 +15,14 @@ run/main_scene="res://world/levels/sample_dungeon.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
 [autoload]
 
 HitFeedback="*res://autoloads/hit_feedback.gd"
+Audio="*res://autoloads/audio_manager.gd"
 
 [display]
 

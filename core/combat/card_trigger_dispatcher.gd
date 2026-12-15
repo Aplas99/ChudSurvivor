@@ -83,6 +83,7 @@ static func _trigger_perfect_dodge_lightning(
 		ctx.status_amount = 50.0
 
 		hc.take_damage(strike_dmg, null)
+		AudioManager.play_sfx_at(player, &"electric_strike", enemy.global_position)
 		if fx_parent:
 			ElectricStrike3D.spawn(fx_parent, enemy.global_position, {
 				"sky_height": 7.5,
@@ -100,6 +101,7 @@ static func _trigger_perfect_dodge_lightning(
 		if bounces > 0:
 			var chain_targets := _find_chain_targets(player, enemy, 5.0, bounces, struck_set)
 			if not chain_targets.is_empty():
+				AudioManager.play_sfx_at(player, &"electric_chain", enemy.global_position)
 				if fx_parent:
 					ElectricImpact3D.spawn(fx_parent, enemy.global_position + Vector3(0.0, 1.0, 0.0), enemy, chain_targets, 1.1, p_time)
 				var bounce_dmg := strike_dmg * 0.55
@@ -126,10 +128,12 @@ static func _trigger_parry_shock_pulse(
 	var dmg := loadout.get_effective_melee_damage(base_weapon) * (0.85 + 0.45 * float(stacks - 1))
 	var radius := PARRY_SHOCK_RADIUS + loadout.passive_radius_flat
 
+	var targets := _find_enemies_in_radius(player, radius)
+	AudioManager.play_sfx(player, &"parry_shock_pulse")
 	if fx_parent:
 		PulseIndicator3D.spawn(fx_parent, player.global_position + Vector3(0.0, 0.9, 0.0), Color(1.4, 2.6, 4.0, 1.0), "SHOCK PULSE", radius * 0.5)
+		ParryShockWave3D.spawn(fx_parent, player.global_position, radius, targets)
 
-	var targets := _find_enemies_in_radius(player, radius)
 	for enemy in targets:
 		var hc := enemy.get_node_or_null(^"HealthComponent") as HealthComponent
 		if hc == null or hc.is_dead():

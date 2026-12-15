@@ -155,6 +155,7 @@ func _start_attack(to_target: Vector3) -> void:
 	velocity.z = 0.0
 	_attack_time = 0.0
 	_play_anim(&"scratch", attack_speed, true)
+	AudioManager.play_sfx_at(self, &"enemy_attack", global_position)
 
 
 func _update_attack(delta: float) -> void:
@@ -250,6 +251,7 @@ func _on_died() -> void:
 		hurtbox.invulnerable = true
 	collision_layer = 0
 	_play_anim(&"hit", 0.8, true)
+	AudioManager.play_sfx_at(self, &"enemy_death", global_position)
 	_grant_kill_rewards()
 	died.emit(self)
 

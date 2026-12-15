@@ -166,6 +166,7 @@ func _on_evaded(hitbox: HitboxComponent) -> void:
 			bullet_time_player_scale
 		)
 	_pulse(PulseIndicator3D.PERFECT_DODGE_COLOR, "BULLET TIME")
+	AudioManager.play_sfx(self, &"perfect_dodge")
 	perfect_dodged.emit(hitbox)
 
 

@@ -79,8 +79,11 @@ var last_hit: HitboxComponent
 
 var _current_attack: AttackData
 var _attack_frame: float = 0.0
+var _attack_pace_mult: float = 1.0
+var _impact_camera_punched: bool = false
 var _hitbox_activated_this_attack: bool = false
 var _slash_spawned: bool = false
+var _swing_sfx_played: bool = false
 var _vfx_triggered: bool = false
 var _attack_vfx_handle: Node = null
 var _combo_index: int = 0
@@ -91,6 +94,7 @@ var _sword_dash_cd: float = 0.0
 
 var _dodge_elapsed: float = 0.0
 var _dodge_cd: float = 0.0
+var _footstep_timer: float = 0.0
 var _block_holding_pose: bool = false
 var _forced_block: bool = false
 var _hurt_timer: float = 0.0
@@ -188,6 +192,7 @@ func start_block(forced: bool = false) -> void:
 	_forced_block = forced
 	defense.begin_block()
 	_play_anim(&"block", 0.0, true)
+	AudioManager.play_sfx(self, &"block_raise")
 
 
 func stop_block() -> void:
@@ -246,7 +251,14 @@ func _tick_locomotion(dt: float) -> void:
 		var target_yaw := atan2(move_dir.x, move_dir.z)
 		model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, target_yaw, 1.0 - exp(-turn_speed * dt))
 		_play_anim(&"run")
+		if is_on_floor():
+			var step_interval := clampf(0.34 * (move_speed / maxf(eff_speed, 1.0)), 0.19, 0.40)
+			_footstep_timer -= dt
+			if _footstep_timer <= 0.0:
+				_footstep_timer = step_interval
+				AudioManager.play_sfx(self, &"footstep")
 	else:
+		_footstep_timer = 0.08
 		velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
 		velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
 		_play_anim(&"idle")
@@ -260,6 +272,7 @@ func _enter_attack() -> void:
 	_attack_frame = 0.0
 	_hitbox_activated_this_attack = false
 	_slash_spawned = false
+	_swing_sfx_played = false
 	_vfx_triggered = false
 
 	var move_dir := _get_camera_relative_input()
@@ -269,11 +282,18 @@ func _enter_attack() -> void:
 
 	_current_attack = weapon.combo_attacks[_combo_index]
 	_combo_index = (_combo_index + 1) % weapon.combo_attacks.size()
+	_impact_camera_punched = false
+	_attack_pace_mult = _current_attack.get_animation_pace_multiplier(0.0)
 	_play_attack_anim(_current_attack)
+	_sync_animation_speed_scale()
+	if not is_zero_approx(_current_attack.windup_camera_zoom):
+		_set_camera_action_zoom(_current_attack.windup_camera_zoom)
 	if _current_attack.vfx:
 		_attack_vfx_handle = _current_attack.vfx.on_attack_start(
 			self, _current_attack, time, _get_attack_speed_multiplier()
 		)
+	if not _current_attack.windup_sfx.is_empty():
+		AudioManager.play_sfx(self, _current_attack.windup_sfx)
 
 
 func _tick_attack(dt: float) -> void:
@@ -281,14 +301,37 @@ func _tick_attack(dt: float) -> void:
 	_attack_frame += dt * AttackData.FPS * _get_attack_speed_multiplier()
 	var atk := _current_attack
 
+	_attack_pace_mult = atk.get_animation_pace_multiplier(_attack_frame)
+	_sync_animation_speed_scale()
+
+	if atk.can_track_facing_at(_attack_frame):
+		var steer_dir := _get_camera_relative_input()
+		if steer_dir.length_squared() > 0.001:
+			var cur_yaw := atan2(facing_dir.x, facing_dir.z)
+			var dst_yaw := atan2(steer_dir.x, steer_dir.z)
+			var next_yaw := lerp_angle(cur_yaw, dst_yaw, 1.0 - exp(-atk.windup_turn_rate * dt))
+			facing_dir = Vector3(sin(next_yaw), 0.0, cos(next_yaw)).normalized()
+			model_pivot.rotation.y = next_yaw
+
 	if atk.slash and not _slash_spawned and _attack_frame >= atk.get_slash_frame():
 		_slash_spawned = true
 		spawn_slash(atk.slash)
+
+	if not _swing_sfx_played and _attack_frame >= atk.get_swing_sfx_frame():
+		_swing_sfx_played = true
+		var swing_cue := atk.swing_sfx if not atk.swing_sfx.is_empty() else &"sword_swing_light"
+		AudioManager.play_sfx(self, swing_cue)
 
 	if atk.vfx and not _vfx_triggered and _attack_frame >= atk.get_vfx_frame():
 		_vfx_triggered = true
 		atk.vfx.on_attack_trigger(self, atk, time, _attack_vfx_handle)
 		_attack_vfx_handle = null
+
+	if not _impact_camera_punched and _attack_frame >= float(atk.startup_frames):
+		_impact_camera_punched = true
+		_set_camera_action_zoom(0.0)
+		if atk.impact_camera_punch > 0.0:
+			_punch_camera_zoom(atk.impact_camera_punch)
 
 	var skipped_active := not _hitbox_activated_this_attack \
 		and prev_frame < float(atk.get_committed_frames()) \
@@ -317,8 +360,9 @@ func _tick_attack(dt: float) -> void:
 		return
 
 	if _attack_frame < atk.get_committed_frames():
-		velocity.x = facing_dir.x * atk.movement_force
-		velocity.z = facing_dir.z * atk.movement_force
+		var lunge := atk.movement_force * atk.get_lunge_multiplier(_attack_frame)
+		velocity.x = facing_dir.x * lunge
+		velocity.z = facing_dir.z * lunge
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
 		velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
@@ -327,6 +371,9 @@ func _tick_attack(dt: float) -> void:
 func _finish_attack() -> void:
 	hitbox.deactivate()
 	_cancel_pending_attack_vfx()
+	_attack_pace_mult = 1.0
+	_sync_animation_speed_scale()
+	_set_camera_action_zoom(0.0)
 	if _current_attack:
 		_exit_blend = _current_attack.get_fade_out()
 	_current_attack = null
@@ -352,6 +399,7 @@ func _try_start_sword_dash() -> void:
 	_attack_frame = 0.0
 	_hitbox_activated_this_attack = false
 	_slash_spawned = false
+	_swing_sfx_played = false
 	_vfx_triggered = false
 	_combo_queued = false
 	_combo_index = 0
@@ -365,6 +413,8 @@ func _try_start_sword_dash() -> void:
 	_set_pass_through_enemies(true)
 	defense.dash_guard_active = true
 	_play_attack_anim(sword_dash)
+	_swing_sfx_played = true
+	AudioManager.play_sfx(self, sword_dash.swing_sfx if not sword_dash.swing_sfx.is_empty() else &"sword_dash")
 	if sword_dash.vfx:
 		_attack_vfx_handle = sword_dash.vfx.on_attack_start(
 			self, sword_dash, time, _get_attack_speed_multiplier()
@@ -380,6 +430,11 @@ func _tick_sword_dash(dt: float) -> void:
 	if atk.slash and not _slash_spawned and _attack_frame >= atk.get_slash_frame():
 		_slash_spawned = true
 		spawn_slash(atk.slash)
+
+	if not _swing_sfx_played and _attack_frame >= atk.get_swing_sfx_frame():
+		_swing_sfx_played = true
+		var swing_cue := atk.swing_sfx if not atk.swing_sfx.is_empty() else &"sword_swing_light"
+		AudioManager.play_sfx(self, swing_cue)
 
 	if atk.vfx and not _vfx_triggered and _attack_frame >= atk.get_vfx_frame():
 		_vfx_triggered = true
@@ -450,6 +505,10 @@ func _try_start_dodge() -> void:
 	is_invulnerable = true
 	defense.begin_dodge()
 	_play_anim(&"dodge", 0.0, true)
+	AudioManager.play_sfx(self, &"dodge_whoosh")
+	var fx_parent := get_tree().current_scene if get_tree().current_scene else get_tree().root
+	if fx_parent:
+		DodgeVfx3D.spawn(fx_parent, self, dodge_duration)
 
 
 func _tick_dodge(dt: float) -> void:
@@ -497,6 +556,9 @@ func _tick_hurt(dt: float) -> void:
 func _exit_current_state() -> void:
 	hitbox.deactivate()
 	_cancel_pending_attack_vfx()
+	_attack_pace_mult = 1.0
+	_sync_animation_speed_scale()
+	_set_camera_action_zoom(0.0)
 	if state == State.BLOCK:
 		defense.end_block()
 	elif state == State.DODGE:
@@ -535,6 +597,7 @@ func _enable_attack_hitbox(atk: AttackData) -> void:
 	hitbox.hit_stop = atk.hit_stop
 	hitbox.screen_shake = atk.screen_shake
 	hitbox.impact_size = maxf(atk.impact_size, DamageNumber3D.HEAVY_SIZE) if is_crit else atk.impact_size
+	hitbox.hit_sfx = atk.hit_sfx
 	if atk.vfx:
 		hitbox.hit_spark_tint = atk.vfx.hit_spark_tint
 		hitbox.suppress_default_hit_spark = atk.vfx.suppress_default_hit_spark
@@ -568,6 +631,9 @@ func _on_hitbox_landed(target: Node) -> void:
 func _cancel_pending_attack_vfx() -> void:
 	if _current_attack and _current_attack.vfx and is_instance_valid(_attack_vfx_handle):
 		_current_attack.vfx.on_attack_cancel(self, _attack_vfx_handle)
+		var audio := AudioManager.get_service(self)
+		if audio:
+			audio.stop_cue(&"electric_charge")
 	elif is_instance_valid(_attack_vfx_handle):
 		_attack_vfx_handle.queue_free()
 	_attack_vfx_handle = null
@@ -607,6 +673,7 @@ func _on_damaged(amount: float, from_hitbox: HitboxComponent) -> void:
 	velocity.x = away.x * hurt_knockback_speed
 	velocity.z = away.z * hurt_knockback_speed
 	_play_anim(&"hit", 1.0, true)
+	AudioManager.play_sfx(self, &"player_hurt")
 
 
 func _on_died() -> void:
@@ -614,6 +681,7 @@ func _on_died() -> void:
 	state = State.DEATH
 	_update_hurtbox()
 	_play_anim(&"death", 0.0, true)
+	AudioManager.play_sfx(self, &"player_death")
 	died.emit()
 	if death_restart_delay > 0.0:
 		get_tree().create_timer(death_restart_delay).timeout.connect(func() -> void:
@@ -621,9 +689,37 @@ func _on_died() -> void:
 				get_tree().reload_current_scene())
 
 
-func _on_time_scale_changed(new_scale: float) -> void:
-	if animation_player:
-		animation_player.speed_scale = new_scale
+func _on_time_scale_changed(_new_scale: float) -> void:
+	_sync_animation_speed_scale()
+
+
+func _sync_animation_speed_scale() -> void:
+	if animation_player and time:
+		animation_player.speed_scale = time.scale * _attack_pace_mult
+
+
+func _find_camera_rig() -> Node:
+	if not is_inside_tree():
+		return null
+	var cam := get_viewport().get_camera_3d()
+	var cur: Node = cam
+	while cur != null:
+		if cur.has_method(&"set_action_zoom_offset"):
+			return cur
+		cur = cur.get_parent()
+	return null
+
+
+func _set_camera_action_zoom(offset: float) -> void:
+	var rig := _find_camera_rig()
+	if rig:
+		rig.call(&"set_action_zoom_offset", offset)
+
+
+func _punch_camera_zoom(impulse: float) -> void:
+	var rig := _find_camera_rig()
+	if rig and rig.has_method(&"punch_zoom"):
+		rig.call(&"punch_zoom", impulse)
 
 
 func _update_hurtbox() -> void:

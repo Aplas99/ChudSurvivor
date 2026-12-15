@@ -8,6 +8,10 @@ extends Node3D
 ## Scales with `bonus_projectiles` (extra orbiting crystals), `passive_power_multiplier`,
 ## and `passive_radius_flat`.
 
+const ICE_SHADER: Shader = preload("res://vfx/ice/ice_crystal.gdshader")
+const TRAIL_SHADER: Shader = preload("res://vfx/pickup/pickup_trail.gdshader")
+const STAR_SHADER: Shader = preload("res://vfx/pickup/pickup_star.gdshader")
+
 const BASE_ORBS := 2
 const BASE_RADIUS := 2.35
 const BASE_ANGULAR_SPEED := 2.85
@@ -15,14 +19,21 @@ const BASE_DAMAGE := 9.0
 const CHILL_PER_HIT := 40.0
 const HIT_RADIUS := 0.78
 const PER_TARGET_COOLDOWN := 0.45
+const TRAIL_SAMPLES := 9
 
 var player: Player3D
 var level: int = 1
 
 var _angle: float = 0.0
 var _orbs: Array[MeshInstance3D] = []
+var _trails: Array[MeshInstance3D] = []
+var _trail_histories: Array[Array] = []
+var _sparkles: Array[MeshInstance3D] = []
 var _orb_mesh: ArrayMesh
-var _orb_mat: StandardMaterial3D
+var _orb_mat: ShaderMaterial
+var _trail_mat: ShaderMaterial
+var _sparkle_mesh: QuadMesh
+var _sparkle_mat: ShaderMaterial
 var _target_cooldowns: Dictionary[int, float] = {}
 var _elapsed: float = 0.0
 
@@ -56,9 +67,27 @@ func _physics_process(delta: float) -> void:
 
 	for i in count:
 		var a := _angle + (float(i) / float(maxi(count, 1))) * TAU
-		var local_pos := Vector3(cos(a) * radius, 1.0 + sin(_elapsed * 3.5 + float(i)) * 0.14, sin(a) * radius)
+		var bob := sin(_elapsed * 3.8 + float(i) * 1.7) * 0.14
+		var local_pos := Vector3(cos(a) * radius, 1.0 + bob, sin(a) * radius)
 		_orbs[i].position = local_pos
-		_orbs[i].rotation.y = -a + _elapsed * 2.4
+		# Lean the crystal forward along its orbit tangent while spinning around its spine.
+		_orbs[i].rotation = Vector3(0.28, -a + _elapsed * 3.2, 0.22 * sin(_elapsed * 4.5 + float(i)))
+
+		# Orbiting frost glint star pulsing beside the crystal tip.
+		if i < _sparkles.size():
+			var gl := fposmod(_elapsed * 1.1 + float(i) * 0.43, 1.0)
+			var sc := 0.24 * sin(gl * PI) if gl < 0.45 else 0.0
+			_sparkles[i].visible = sc > 0.02
+			_sparkles[i].position = local_pos + Vector3(0.0, 0.28, 0.0)
+			_sparkles[i].scale = Vector3.ONE * sc
+
+		# Update curved frosty ribbon trail in local space.
+		var hist: Array = _trail_histories[i]
+		hist.push_front(local_pos)
+		if hist.size() > TRAIL_SAMPLES:
+			hist.pop_back()
+		_rebuild_trail_mesh(_trails[i], hist)
+
 		_check_orb_hits(_orbs[i].global_position)
 
 
@@ -102,9 +131,10 @@ func _check_orb_hits(orb_pos: Vector3) -> void:
 		ctx.status_amount = CHILL_PER_HIT + float(level - 1) * 10.0
 
 		hc.take_damage(dmg, null)
+		AudioManager.play_sfx_at(self, &"frost_hit", enemy_center)
 		if fx_parent:
 			var dir := (enemy_center - orb_pos).normalized()
-			HitSpark3D.spawn(fx_parent, enemy_center, dir, 0.8, Color(0.75, 2.2, 3.6, 1.0))
+			HitSpark3D.spawn(fx_parent, enemy_center, dir, 0.85, Color(0.65, 2.35, 3.6, 1.0))
 			DamageNumber3D.spawn(fx_parent, enemy_center + Vector3(0.0, 0.35, 0.0), hc.last_damage_taken, 0.9)
 		ReactionResolver.resolve_hit(player, enemy, hc.last_damage_taken, ctx)
 
@@ -118,32 +148,116 @@ func _sync_orb_count() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_orbs.append(mi)
+
+		var tm := MeshInstance3D.new()
+		tm.material_override = _trail_mat
+		tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(tm)
+		_trails.append(tm)
+		_trail_histories.append([])
+
+		var sp := MeshInstance3D.new()
+		sp.mesh = _sparkle_mesh
+		sp.material_override = _sparkle_mat
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sp)
+		_sparkles.append(sp)
+
 	while _orbs.size() > desired:
 		var extra: MeshInstance3D = _orbs.pop_back()
 		if is_instance_valid(extra):
 			extra.queue_free()
+		var extra_t: MeshInstance3D = _trails.pop_back()
+		if is_instance_valid(extra_t):
+			extra_t.queue_free()
+		_trail_histories.pop_back()
+		var extra_s: MeshInstance3D = _sparkles.pop_back()
+		if is_instance_valid(extra_s):
+			extra_s.queue_free()
+
+
+func _rebuild_trail_mesh(target: MeshInstance3D, pts: Array) -> void:
+	var count := pts.size()
+	if count < 2:
+		target.visible = false
+		return
+	target.visible = true
+
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var half_w := 0.11
+
+	for i in count:
+		var u := float(i) / float(count - 1)
+		var p: Vector3 = pts[i]
+		var w := half_w * lerpf(1.0, 0.15, u)
+		verts.append(p + Vector3(0.0, w, 0.0))
+		verts.append(p - Vector3(0.0, w, 0.0))
+		uvs.append(Vector2(u, 0.0))
+		uvs.append(Vector2(u, 1.0))
+
+	for i in range(count - 1):
+		var v := i * 2
+		indices.append_array([v, v + 1, v + 2, v + 1, v + 3, v + 2])
+
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	target.mesh = mesh
 
 
 func _build_shared_assets() -> void:
-	# Faceted octahedral frost crystal built in code.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top := Vector3(0.0, 0.30, 0.0)
-	var bot := Vector3(0.0, -0.30, 0.0)
-	var ring := [
-		Vector3(0.18, 0.0, 0.0),
-		Vector3(0.0, 0.0, 0.18),
-		Vector3(-0.18, 0.0, 0.0),
-		Vector3(0.0, 0.0, -0.18),
-	]
-	for i in 4:
-		var a: Vector3 = ring[i]
-		var b: Vector3 = ring[(i + 1) % 4]
-		st.add_vertex(top); st.add_vertex(a); st.add_vertex(b)
-		st.add_vertex(bot); st.add_vertex(b); st.add_vertex(a)
-	st.generate_normals()
-	_orb_mesh = st.commit()
+	# Crisp flat-shaded 6-sided faceted ice shard crystal (clockwise outward faces).
+	var sides := 6
+	var top := Vector3(0.0, 0.36, 0.0)
+	var bot := Vector3(0.0, -0.34, 0.0)
+	var girdle_y := 0.05
+	var girdle_r := 0.17
 
-	_orb_mat = StandardMaterial3D.new()
-	_orb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_orb_mat.albedo_color = Color(0.65, 2.2, 3.6, 1.0)
+	var ring: Array[Vector3] = []
+	for i in sides:
+		var a := (float(i) / float(sides)) * TAU
+		ring.append(Vector3(cos(a) * girdle_r, girdle_y, sin(a) * girdle_r))
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	for i in sides:
+		var a := ring[i]
+		var b := ring[(i + 1) % sides]
+		var n_up := (b - top).cross(a - top).normalized()
+		verts.append_array([top, a, b])
+		norms.append_array([n_up, n_up, n_up])
+		var n_dn := (a - bot).cross(b - bot).normalized()
+		verts.append_array([bot, b, a])
+		norms.append_array([n_dn, n_dn, n_dn])
+
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	_orb_mesh = ArrayMesh.new()
+	_orb_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+
+	_orb_mat = ShaderMaterial.new()
+	_orb_mat.shader = ICE_SHADER
+
+	_trail_mat = ShaderMaterial.new()
+	_trail_mat.shader = TRAIL_SHADER
+	_trail_mat.set_shader_parameter(&"head_color", Color(0.863, 0.984, 1.0))
+	_trail_mat.set_shader_parameter(&"mid_color", Color(0.384, 0.784, 0.957))
+	_trail_mat.set_shader_parameter(&"tail_color", Color(0.173, 0.345, 0.667))
+	_trail_mat.set_shader_parameter(&"hdr_boost", 2.0)
+	_trail_mat.set_shader_parameter(&"opacity", 0.78)
+
+	_sparkle_mesh = QuadMesh.new()
+	_sparkle_mesh.size = Vector2.ONE
+	_sparkle_mat = ShaderMaterial.new()
+	_sparkle_mat.shader = STAR_SHADER
+	_sparkle_mat.set_shader_parameter(&"star_color", Color(0.651, 0.925, 1.0))
+	_sparkle_mat.set_shader_parameter(&"core_color", Color(1.0, 1.0, 1.0))
+	_sparkle_mat.set_shader_parameter(&"hdr_boost", 2.6)

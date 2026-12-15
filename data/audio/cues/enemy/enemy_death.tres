@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SfxCue" format=3]
+
+[ext_resource type="Script" path="res://core/resources/sfx_cue.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/enemy/enemy_death_01.wav" id="2_s1"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/enemy/enemy_death_02.wav" id="3_s2"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/enemy/enemy_death_03.wav" id="4_s3"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"enemy_death"
+streams = Array[AudioStream]([ExtResource("2_s1"), ExtResource("3_s2"), ExtResource("4_s3")])
+bus = "SFX"
+spatial = true
+volume_db = -4.5
+volume_jitter_db = 0.9
+pitch_scale = 1.0
+pitch_jitter = 0.1
+cooldown_sec = 0.05
+max_voices = 4
+priority = 5
+unit_size = 10.0
+max_distance = 32.0
+affected_by_bullet_time = true

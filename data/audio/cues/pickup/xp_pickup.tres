@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SfxCue" format=3]
+
+[ext_resource type="Script" path="res://core/resources/sfx_cue.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/pickup/xp_pickup_01.wav" id="2_s1"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/pickup/xp_pickup_02.wav" id="3_s2"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"xp_pickup"
+streams = Array[AudioStream]([ExtResource("2_s1"), ExtResource("3_s2")])
+bus = "SFX"
+spatial = false
+volume_db = -8.5
+volume_jitter_db = 0.5
+pitch_scale = 0.95
+pitch_jitter = 0.02
+cooldown_sec = 0.035
+max_voices = 4
+priority = 5
+combo_pitch_step = 0.048
+combo_pitch_max_steps = 14
+combo_reset_sec = 0.65
+affected_by_bullet_time = false

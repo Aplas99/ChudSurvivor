@@ -68,6 +68,7 @@ func _physics_process(delta: float) -> void:
 	if _wave_timer >= wave_duration:
 		_wave_timer -= wave_duration
 		current_wave += 1
+		AudioManager.play_sfx(self, &"wave_start")
 		wave_changed.emit(current_wave)
 
 	_spawn_timer -= delta

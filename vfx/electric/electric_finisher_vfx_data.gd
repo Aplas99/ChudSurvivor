@@ -50,6 +50,7 @@ func on_attack_start(
 	var speed := maxf(attack_speed_mult, 0.1)
 	var charge_dur := maxf((trigger_frames / AttackData.FPS) / speed, 0.1)
 	var weapon_node := _find_weapon_node(attacker)
+	AudioManager.play_sfx(attacker, &"electric_charge")
 
 	return ElectricCharge3D.spawn(
 		world_parent,
@@ -70,6 +71,9 @@ func on_attack_trigger(
 ) -> void:
 	if is_instance_valid(start_handle) and start_handle.has_method(&"stop_now"):
 		start_handle.call(&"stop_now")
+	var audio := AudioManager.get_service(attacker)
+	if audio:
+		audio.stop_cue(&"electric_charge")
 
 	var world_parent := resolve_world_parent(attacker)
 	if world_parent == null:
@@ -97,6 +101,7 @@ func on_attack_trigger(
 
 	if trigger_screen_shake > 0.0:
 		_add_camera_trauma(attacker, trigger_screen_shake)
+	AudioManager.play_sfx_at(attacker, &"electric_strike", ground_pos)
 
 
 func on_attack_hit(
@@ -123,6 +128,7 @@ func on_attack_hit(
 
 	# Chain hops deal minor lightning damage, apply Shock, and can detonate Plasma.
 	if not chain_nodes.is_empty() and attacker != null:
+		AudioManager.play_sfx_at(attacker, &"electric_chain", contact_pos)
 		var w: Variant = attacker.get(&"weapon")
 		var c: Variant = attacker.get(&"cards")
 		var base_dmg: float = float(w.base_damage) if (w is WeaponData) else 18.0

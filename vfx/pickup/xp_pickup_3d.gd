@@ -380,6 +380,7 @@ func _pop(player: Player3D) -> void:
 
 	if not _xp_awarded:
 		_xp_awarded = true
+		AudioManager.play_sfx(self, &"xp_pickup")
 		if player != null and player.experience and xp_amount > 0.0:
 			player.experience.add_xp(xp_amount)
 		collected.emit(xp_amount)

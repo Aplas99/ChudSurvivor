@@ -42,6 +42,8 @@ class_name IsoCameraRig
 var trauma: float = 0.0
 
 var _target_distance: float = 5.4
+var _action_zoom_offset: float = 0.0
+var _zoom_punch: float = 0.0
 var _target_ortho_size: float = 12.0
 var _home_position: Vector3 = Vector3.ZERO
 var _is_dragging: bool = false
@@ -77,6 +79,16 @@ func snap_to_target() -> void:
 
 func add_trauma(amount: float) -> void:
 	trauma = clampf(trauma + amount, 0.0, 1.0)
+
+
+## Temporary distance offset for heavy windups (negative = subtle zoom-in tension).
+func set_action_zoom_offset(offset: float) -> void:
+	_action_zoom_offset = clampf(offset, -1.8, 1.8)
+
+
+## Instant camera recoil kick on heavy impacts (positive = outward punch, decays smoothly).
+func punch_zoom(impulse: float) -> void:
+	_zoom_punch = clampf(_zoom_punch + impulse, -1.5, 1.8)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,11 +128,14 @@ func _process(delta: float) -> void:
 	_update_shake()
 
 	if _camera:
+		_zoom_punch = lerpf(_zoom_punch, 0.0, 1.0 - exp(-11.0 * delta))
 		var t := 1.0 - exp(-zoom_smoothing * delta)
 		if _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
-			_camera.position.z = lerpf(_camera.position.z, _target_distance, t)
+			var desired_dist := clampf(_target_distance + _action_zoom_offset + _zoom_punch, min_distance * 0.75, max_distance * 1.15)
+			_camera.position.z = lerpf(_camera.position.z, desired_dist, t)
 		else:
-			_camera.size = lerpf(_camera.size, _target_ortho_size, t)
+			var desired_ortho := clampf(_target_ortho_size + (_action_zoom_offset + _zoom_punch) * 1.4, 5.0, 34.0)
+			_camera.size = lerpf(_camera.size, desired_ortho, t)
 
 	if follow_target != null:
 		var orbit_dir := 0.0

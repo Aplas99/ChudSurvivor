@@ -9,7 +9,8 @@ extends Node3D
 ## - BURNING: Clean, restrained flickering flames + rising ember sparks.
 ## - SHOCKED: High-frequency crackling cyan-indigo 3D lightning arcs.
 
-const FROZEN_COAT_SHADER: Shader = preload("res://vfx/ice/frozen_coat.gdshader")
+const FROZEN_COAT_MAT: ShaderMaterial = preload("res://vfx/ice/mat_frozen_coat.tres")
+const FROZEN_MIST_SCENE: PackedScene = preload("res://vfx/status/frozen_mist_3d.tscn")
 const FLAME_SHADER: Shader = preload("res://vfx/fire/fire_flame.gdshader")
 
 var chill_ratio: float = 0.0
@@ -221,54 +222,15 @@ func _cache_owner_meshes() -> void:
 
 
 func _build_frozen_coat_and_mist() -> void:
-	_frozen_mat = ShaderMaterial.new()
-	_frozen_mat.shader = FROZEN_COAT_SHADER
+	_frozen_mat = FROZEN_COAT_MAT.duplicate() as ShaderMaterial
 	_frozen_mat.set_shader_parameter(&"freeze_amount", 0.0)
 
-	# Lightweight GPUParticles3D cold frost vapor & tiny ice flecks drifting off the body (Image 1).
-	_frost_mist = GPUParticles3D.new()
-	_frost_mist.amount = 18
-	_frost_mist.lifetime = 1.15
-	_frost_mist.emitting = false
-	_frost_mist.position = Vector3(0.0, 0.95, 0.0)
-	_frost_mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	var proc := ParticleProcessMaterial.new()
-	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(0.32, 0.65, 0.32)
-	proc.direction = Vector3(-0.3, 0.4, 0.0)
-	proc.spread = 45.0
-	proc.initial_velocity_min = 0.25
-	proc.initial_velocity_max = 0.65
-	proc.gravity = Vector3(0.0, -0.35, 0.0)
-	proc.damping_min = 0.6
-	proc.damping_max = 1.2
-	proc.scale_min = 0.25
-	proc.scale_max = 0.65
-
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
-	grad.colors = PackedColorArray([
-		Color(0.85, 0.96, 1.0, 0.0),
-		Color(0.75, 0.92, 1.0, 0.42),
-		Color(0.45, 0.76, 0.98, 0.22),
-		Color(0.35, 0.65, 0.95, 0.0),
-	])
-	var grad_tex := GradientTexture1D.new()
-	grad_tex.gradient = grad
-	proc.color_ramp = grad_tex
-	_frost_mist.process_material = proc
-
-	var mist_mat := StandardMaterial3D.new()
-	mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist_mat.vertex_color_use_as_albedo = true
-	mist_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mist_mat.billboard_keep_scale = true
-	mist_mat.albedo_texture = _make_soft_radial_texture()
-	_mist_quad_cache.material = mist_mat
-	_frost_mist.draw_pass_1 = _mist_quad_cache
-	add_child(_frost_mist)
+	# Instantiate editor-editable GPUParticles3D frost vapor scene.
+	_frost_mist = FROZEN_MIST_SCENE.instantiate() as GPUParticles3D
+	if _frost_mist:
+		_frost_mist.position = Vector3(0.0, 0.95, 0.0)
+		_frost_mist.emitting = false
+		add_child(_frost_mist)
 
 
 func _build_burn_flames() -> void:

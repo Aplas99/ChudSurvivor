@@ -1,0 +1,76 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://vfx/poison/dot_spread_tendril_3d.gd" id="1_1a0wo"]
+[ext_resource type="Material" path="res://vfx/poison/mat_poison_tendril.tres" id="2_204si"]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_77a05"]
+_surfaces = [{
+"aabb": AABB(-0.6151772, -0.44656542, -2.6, 1.083894, 0.8508657, 2.6),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAAAAACAP4mIiD0AAAAAiYiIPQAAgD+JiAg+AAAAAImICD4AAIA/zcxMPgAAAADNzEw+AACAP4mIiD4AAAAAiYiIPgAAgD+rqqo+AAAAAKuqqj4AAIA/zczMPgAAAADNzMw+AACAP+/u7j4AAAAA7+7uPgAAgD+JiAg/AAAAAImICD8AAIA/mpkZPwAAAACamRk/AACAP6uqKj8AAAAAq6oqPwAAgD+8uzs/AAAAALy7Oz8AAIA/zcxMPwAAAADNzEw/AACAP97dXT8AAAAA3t1dPwAAgD/v7m4/AAAAAO/ubj8AAIA/AACAPwAAAAAAAIA/AACAPwAAAAAAAAAAAAAAAAAAgD+JiIg9AAAAAImIiD0AAIA/iYgIPgAAAACJiAg+AACAP83MTD4AAAAAzcxMPgAAgD+JiIg+AAAAAImIiD4AAIA/q6qqPgAAAACrqqo+AACAP83MzD4AAAAAzczMPgAAgD/v7u4+AAAAAO/u7j4AAIA/iYgIPwAAAACJiAg/AACAP5qZGT8AAAAAmpkZPwAAgD+rqio/AAAAAKuqKj8AAIA/vLs7PwAAAAC8uzs/AACAP83MTD8AAAAAzcxMPwAAgD/e3V0/AAAAAN7dXT8AAIA/7+5uPwAAAADv7m4/AACAPwAAgD8AAAAAAACAPwAAgD8="),
+"format": 34359742481,
+"index_count": 180,
+"index_data": PackedByteArray("AAABAAIAAQADAAIAAgADAAQAAwAFAAQABAAFAAYABQAHAAYABgAHAAgABwAJAAgACAAJAAoACQALAAoACgALAAwACwANAAwADAANAA4ADQAPAA4ADgAPABAADwARABAAEAARABIAEQATABIAEgATABQAEwAVABQAFAAVABYAFQAXABYAFgAXABgAFwAZABgAGAAZABoAGQAbABoAGgAbABwAGwAdABwAHAAdAB4AHQAfAB4AIAAhACIAIQAjACIAIgAjACQAIwAlACQAJAAlACYAJQAnACYAJgAnACgAJwApACgAKAApACoAKQArACoAKgArACwAKwAtACwALAAtAC4ALQAvAC4ALgAvADAALwAxADAAMAAxADIAMQAzADIAMgAzADQAMwA1ADQANAA1ADYANQA3ADYANgA3ADgANwA5ADgAOAA5ADoAOQA7ADoAOgA7ADwAOwA9ADwAPAA9AD4APQA/AD4A"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 64,
+"vertex_data": PackedByteArray("AAAAAGZmZr4AAACAAAAAAGZmZj4AAAAAlM4WPbAaUb5LfjG+lM4WPVoQhz5LfjG+Gbv1PayKUL5LfrG+Gbv1PaiPkD5LfrG+ozE9Pq8AcL64HgW/ozE9PvILij64HgW/4PstPuAAlr5LfjG/4PstPmyFaj5LfjG/CgFsPRq2ub7e3V2/CgFsPY+JNT7e3V2/QHLlvZRJ1764HoW/QHLlvTXRDD64HoW/0syFvjmk5L6CTpu/0syFvn6KBD6CTpu/IOiivmjA3b5LfrG/IOiivrnAJD5LfrG/aZCDviZrxr4Urse/aZCDvtPZZT4Urse/yNjmvR2yqL7e3d2/yNjmvT/dmT7e3d2/IHEiPeCqkL6nDfS/IHEiPcgbuz6nDfS/99gDPiplh764HgXA99gDPsqYzT64HgXAEcIBPs00j76dNhDAEcIBPnMAzz6dNhDAJ2x/PRzror6CThvAJ2x/PXCBxD6CThvA+HLUI+xRuL5mZibA+HLUI+xRuD5mZibAZmZmvgAAAAAAAACAZmZmPgAAAAAAAAAADepJvhEY9DxLfjG+rKiKPhEY9DxLfjG+4+77vUopIT1LfrG+Rdm5PkopIT1LfrG+TrWJvdhckDy4HgW/9p7fPthckDy4HgW/bI+6vaj4Ar1LfjG/u5/cPqj4Ar1LfjG/oHpZvqbivb3e3V2/kr2nPqbivb3e3V2/pzXIvvngEL64HoW/DvkqPvngEL64HoW/x6AMv/peIr6CTpu/oH7aPPpeIr6CTpu/QXwdvwtgC75LfrG/4HutvAtgC75LfrG/OB4Qv3r8pr0Urse/+NxIPXr8pr0Urse/4P3avtVNbbze3d2/+CJPPtVNbbze3d2/MJWRvp7DKT2nDfS/eDG6Pp7DKT2nDfS//SRRvkJnjD24HgXAdmvsPkJnjD24HgXAL3Ncvpsufz2dNhDAqPvvPpsufz2dNhDAwciTvk9ZBj2CThvAy6PTPk9ZBj2CThvA7FG4vp80kiNmZibA7FG4Pp80kiNmZibA")
+}]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_220ug"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1.87, 2.4, 0.53, 0.95)
+
+[sub_resource type="SphereMesh" id="SphereMesh_2v0lk"]
+radius = 0.13
+height = 0.34
+radial_segments = 10
+rings = 5
+
+[sub_resource type="Gradient" id="Gradient_udmb6"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(0.78, 1, 0.22, 0.95, 0.14, 0.82, 0.24, 0.72, 0.03, 0.14, 0.05, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_08okq"]
+gradient = SubResource("Gradient_udmb6")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_2mge0"]
+emission_shape = 3
+emission_box_extents = Vector3(0.18, 0.16, 0.65)
+direction = Vector3(0, 1, 0)
+spread = 180.0
+initial_velocity_min = 0.35
+initial_velocity_max = 1.15
+gravity = Vector3(0, -0.5, 0)
+scale_min = 0.55
+scale_max = 1.25
+color_ramp = SubResource("GradientTexture1D_08okq")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d08gp"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_ealod"]
+material = SubResource("StandardMaterial3D_d08gp")
+size = Vector3(0.075, 0.075, 0.03)
+
+[node name="DotSpreadTendril3D" type="Node3D" unique_id=1988198216]
+script = ExtResource("1_1a0wo")
+
+[node name="RibbonMesh" type="MeshInstance3D" parent="." unique_id=1130306267]
+material_override = ExtResource("2_204si")
+cast_shadow = 0
+mesh = SubResource("ArrayMesh_77a05")
+
+[node name="HeadOrb" type="MeshInstance3D" parent="." unique_id=416239821]
+material_override = SubResource("StandardMaterial3D_220ug")
+cast_shadow = 0
+mesh = SubResource("SphereMesh_2v0lk")
+
+[node name="ToxicFlecks" type="GPUParticles3D" parent="." unique_id=1219783835]
+cast_shadow = 0
+amount = 16
+lifetime = 0.48
+process_material = SubResource("ParticleProcessMaterial_2mge0")
+draw_pass_1 = SubResource("BoxMesh_ealod")

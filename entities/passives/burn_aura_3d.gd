@@ -2,14 +2,12 @@ class_name BurnAura3D
 extends Node3D
 
 ## Passive Ability 2: Crisp, Scalable LoL-Style Burn Aura (Image 3 reference).
-## - Razor-sharp double outer boundary ring + compass tick marks that stay
-##   crisp at any radius scale (scales cleanly with `passive_radius_flat`).
-## - Ultra-clear low-opacity center around the player so combat stays readable.
-## - Subtle vertical perimeter shimmer wall + sparse GPUParticles3D edge motes
-##   strictly on the outer ring (no flames/particles cluttering the middle).
+## Uses the editable scene `res://vfx/fire/burn_aura_3d.tscn` (FloorRing,
+## EdgeWall, and RimSparks GPUParticles3D) + `.tres` ShaderMaterials so you can
+## tweak colors, rim shimmer, and particle curves directly in the Godot Editor.
 
-const RING_SHADER: Shader = preload("res://vfx/fire/burn_aura_ring.gdshader")
-const EDGE_WALL_SHADER: Shader = preload("res://vfx/fire/aura_edge_wall.gdshader")
+const RING_MAT_RES: ShaderMaterial = preload("res://vfx/fire/mat_burn_aura_ring.tres")
+const EDGE_MAT_RES: ShaderMaterial = preload("res://vfx/fire/mat_burn_aura_edge.tres")
 
 const BASE_RADIUS := 3.35
 const PULSE_INTERVAL := 0.65
@@ -31,7 +29,7 @@ var _edge_proc: ParticleProcessMaterial
 
 
 func _ready() -> void:
-	_build_visuals()
+	_bind_or_build_visuals()
 
 
 func configure(owner_player: Player3D, ability_level: int = 1) -> void:
@@ -40,25 +38,26 @@ func configure(owner_player: Player3D, ability_level: int = 1) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(player) or (player.health and player.health.is_dead()):
+	var has_player := is_instance_valid(player)
+	if has_player and player.health and player.health.is_dead():
 		visible = false
 		return
 	visible = true
 
-	var ts := player.time.scale if player.time else 1.0
+	var ts := player.time.scale if (has_player and player.time) else 1.0
 	var dt := delta * ts
 	_elapsed += dt
 	_pulse_timer += dt
 
-	var radius := _get_radius()
+	var radius := _get_radius() if has_player else BASE_RADIUS
 	var pulse_u := clampf(_pulse_timer / PULSE_INTERVAL, 0.0, 1.0)
 
-	if _ring_mesh:
+	if _ring_mesh and _ring_mat:
 		_ring_mesh.scale = Vector3(radius * 2.0, radius * 2.0, 1.0)
 		_ring_mat.set_shader_parameter(&"aura_radius", radius)
 		_ring_mat.set_shader_parameter(&"pulse_progress", pulse_u)
 
-	if _edge_wall:
+	if _edge_wall and _edge_wall_mat:
 		_edge_wall.scale = Vector3(radius * 0.965, 1.0, radius * 0.965)
 		_edge_wall.rotation.y = _elapsed * 0.08
 		_edge_wall_mat.set_shader_parameter(&"pulse_boost", maxf(0.0, 1.0 - pulse_u * 2.5))
@@ -70,7 +69,8 @@ func _physics_process(delta: float) -> void:
 
 	if _pulse_timer >= PULSE_INTERVAL:
 		_pulse_timer -= PULSE_INTERVAL
-		_do_pulse(radius)
+		if has_player:
+			_do_pulse(radius)
 
 
 func _get_radius() -> float:
@@ -121,79 +121,44 @@ func _do_pulse(radius: float) -> void:
 		AudioManager.play_sfx(self, &"burn_pulse")
 
 
-func _build_visuals() -> void:
-	# 1. Crisp geometric ground aura quad (scalable in world space).
-	_ring_mesh = MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	_ring_mesh.mesh = quad
-	_ring_mesh.rotation.x = -PI * 0.5
-	_ring_mesh.position = Vector3(0.0, 0.055, 0.0)
-	_ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring_mat = ShaderMaterial.new()
-	_ring_mat.shader = RING_SHADER
+func _bind_or_build_visuals() -> void:
+	# Bind to nodes authored in burn_aura_3d.tscn if present; otherwise build fallback.
+	_ring_mesh = get_node_or_null(^"FloorRing") as MeshInstance3D
+	if _ring_mesh == null:
+		_ring_mesh = MeshInstance3D.new()
+		_ring_mesh.name = &"FloorRing"
+		var quad := QuadMesh.new()
+		quad.size = Vector2.ONE
+		_ring_mesh.mesh = quad
+		_ring_mesh.rotation.x = -PI * 0.5
+		_ring_mesh.position = Vector3(0.0, 0.055, 0.0)
+		_ring_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ring_mesh)
+	var src_ring := _ring_mesh.material_override as ShaderMaterial
+	_ring_mat = (src_ring if src_ring else RING_MAT_RES).duplicate() as ShaderMaterial
 	_ring_mesh.material_override = _ring_mat
-	add_child(_ring_mesh)
 
-	# 2. Delicate vertical light-ray perimeter cylinder strictly along the outer edge.
-	_edge_wall = MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.0
-	cyl.bottom_radius = 1.0
-	cyl.height = 0.52
-	cyl.radial_segments = 48
-	cyl.rings = 1
-	cyl.cap_top = false
-	cyl.cap_bottom = false
-	_edge_wall.mesh = cyl
-	_edge_wall.position = Vector3(0.0, 0.31, 0.0)
-	_edge_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_edge_wall_mat = ShaderMaterial.new()
-	_edge_wall_mat.shader = EDGE_WALL_SHADER
+	_edge_wall = get_node_or_null(^"EdgeWall") as MeshInstance3D
+	if _edge_wall == null:
+		_edge_wall = MeshInstance3D.new()
+		_edge_wall.name = &"EdgeWall"
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.0
+		cyl.bottom_radius = 1.0
+		cyl.height = 0.52
+		cyl.radial_segments = 48
+		cyl.rings = 1
+		cyl.cap_top = false
+		cyl.cap_bottom = false
+		_edge_wall.mesh = cyl
+		_edge_wall.position = Vector3(0.0, 0.31, 0.0)
+		_edge_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_edge_wall)
+	var src_edge := _edge_wall.material_override as ShaderMaterial
+	_edge_wall_mat = (src_edge if src_edge else EDGE_MAT_RES).duplicate() as ShaderMaterial
 	_edge_wall.material_override = _edge_wall_mat
-	add_child(_edge_wall)
 
-	# 3. Very sparse, restrained GPUParticles3D rim specks ONLY on the outer border.
-	_edge_particles = GPUParticles3D.new()
-	_edge_particles.amount = 10
-	_edge_particles.lifetime = 0.95
-	_edge_particles.position = Vector3(0.0, 0.10, 0.0)
-	_edge_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	_edge_proc = ParticleProcessMaterial.new()
-	_edge_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
-	_edge_proc.emission_ring_axis = Vector3.UP
-	_edge_proc.emission_ring_height = 0.08
-	_edge_proc.emission_ring_radius = BASE_RADIUS * 0.965
-	_edge_proc.emission_ring_inner_radius = BASE_RADIUS * 0.92
-	_edge_proc.direction = Vector3.UP
-	_edge_proc.spread = 12.0
-	_edge_proc.initial_velocity_min = 0.45
-	_edge_proc.initial_velocity_max = 0.95
-	_edge_proc.gravity = Vector3.ZERO
-	_edge_proc.scale_min = 0.65
-	_edge_proc.scale_max = 1.15
-
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	grad.colors = PackedColorArray([
-		Color(1.0, 0.92, 0.65, 0.95),
-		Color(1.0, 0.56, 0.16, 0.72),
-		Color(0.85, 0.22, 0.06, 0.0),
-	])
-	var grad_tex := GradientTexture1D.new()
-	grad_tex.gradient = grad
-	_edge_proc.color_ramp = grad_tex
-	_edge_particles.process_material = _edge_proc
-
-	var speck_mesh := QuadMesh.new()
-	speck_mesh.size = Vector2(0.09, 0.09)
-	var speck_mat := StandardMaterial3D.new()
-	speck_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	speck_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	speck_mat.vertex_color_use_as_albedo = true
-	speck_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	speck_mat.billboard_keep_scale = true
-	speck_mesh.material = speck_mat
-	_edge_particles.draw_pass_1 = speck_mesh
-	add_child(_edge_particles)
+	_edge_particles = get_node_or_null(^"RimSparks") as GPUParticles3D
+	if _edge_particles != null and _edge_particles.process_material is ParticleProcessMaterial:
+		_edge_proc = (_edge_particles.process_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
+		_edge_particles.process_material = _edge_proc

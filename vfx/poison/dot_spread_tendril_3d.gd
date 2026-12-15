@@ -2,11 +2,12 @@ class_name DotSpreadTendril3D
 extends Node3D
 
 ## League of Legends / Image 4 flowing Poison / DoT Spread Tendril.
-## Slithers along a wavy sine-curved 3D path from one enemy to the next with a
-## bright glowing head, shredded wispy ribbon tail, and GPUParticles3D flecks.
-## Reusable across Poison (lime green), Burn (ember orange), and Shadow (purple).
+## Backed by editable `res://vfx/poison/dot_spread_tendril_3d.tscn` (RibbonMesh,
+## HeadOrb, ToxicFlecks GPUParticles3D) and `mat_poison_tendril.tres` so you can
+## tweak noise textures, particle spread, and colors live in the Godot Editor!
 
-const TENDRIL_SHADER: Shader = preload("res://vfx/poison/poison_tendril.gdshader")
+const TENDRIL_SCENE_PATH := "res://vfx/poison/dot_spread_tendril_3d.tscn"
+const TENDRIL_MAT_RES: ShaderMaterial = preload("res://vfx/poison/mat_poison_tendril.tres")
 
 enum Style {
 	POISON,
@@ -26,6 +27,7 @@ var _wave_axis: Vector3 = Vector3.UP
 var _wave_side: Vector3 = Vector3.RIGHT
 var _wave_phase: float = 0.0
 var _arrived: bool = false
+var _is_live_flight: bool = false
 
 var _trail_pts: Array[Vector3] = []
 var _ribbon_mesh: MeshInstance3D
@@ -44,20 +46,23 @@ static func spawn(
 ) -> DotSpreadTendril3D:
 	if parent == null or to_target == null:
 		return null
-	var fx := DotSpreadTendril3D.new()
+	var scene := load(TENDRIL_SCENE_PATH) as PackedScene
+	var fx := (scene.instantiate() as DotSpreadTendril3D) if scene else DotSpreadTendril3D.new()
 	fx._start_pos = from_pos
 	fx._target_node = to_target
 	fx._end_pos = to_target.global_position + Vector3(0.0, 0.95, 0.0)
 	fx._style = tendril_style
 	fx._duration = maxf(travel_time, 0.16)
 	fx._wave_phase = randf_range(0.0, TAU)
+	fx._is_live_flight = true
 	parent.add_child(fx)
 	fx.global_position = from_pos
 	return fx
 
 
 func _ready() -> void:
-	global_position = _start_pos
+	if _is_live_flight:
+		global_position = _start_pos
 	var dir := (_end_pos - _start_pos).normalized()
 	if dir.length_squared() < 0.001:
 		dir = Vector3.FORWARD
@@ -67,75 +72,54 @@ func _ready() -> void:
 
 	var cols := _get_colors(_style)
 
-	_ribbon_mesh = MeshInstance3D.new()
-	_ribbon_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ribbon_mat = ShaderMaterial.new()
-	_ribbon_mat.shader = TENDRIL_SHADER
+	_ribbon_mesh = get_node_or_null(^"RibbonMesh") as MeshInstance3D
+	if _ribbon_mesh == null:
+		_ribbon_mesh = MeshInstance3D.new()
+		_ribbon_mesh.name = &"RibbonMesh"
+		_ribbon_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_ribbon_mesh)
+	var src_r := _ribbon_mesh.material_override as ShaderMaterial
+	_ribbon_mat = (src_r if src_r else TENDRIL_MAT_RES).duplicate() as ShaderMaterial
 	_ribbon_mat.set_shader_parameter(&"head_color", cols[0])
 	_ribbon_mat.set_shader_parameter(&"mid_color", cols[1])
 	_ribbon_mat.set_shader_parameter(&"tail_dark", cols[2])
 	_ribbon_mesh.material_override = _ribbon_mat
-	add_child(_ribbon_mesh)
 
-	# Glowing elongated head bulb (matches the bright green head of Image 4).
-	_head_orb = MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.13
-	sph.height = 0.34
-	sph.radial_segments = 10
-	sph.rings = 5
-	_head_orb.mesh = sph
-	_head_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_head_mat = StandardMaterial3D.new()
-	_head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_head_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_head_mat.albedo_color = Color(cols[0].r * 2.4, cols[0].g * 2.4, cols[0].b * 2.4, 0.95)
-	_head_orb.material_override = _head_mat
-	add_child(_head_orb)
+	_head_orb = get_node_or_null(^"HeadOrb") as MeshInstance3D
+	if _head_orb:
+		var src_h := _head_orb.material_override as StandardMaterial3D
+		_head_mat = (src_h.duplicate() as StandardMaterial3D) if src_h else StandardMaterial3D.new()
+		_head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_head_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_head_mat.albedo_color = Color(cols[0].r * 2.4, cols[0].g * 2.4, cols[0].b * 2.4, 0.95)
+		_head_orb.material_override = _head_mat
 
-	# Organic drifting flecks trailing off the toxic tendril (GPUParticles3D).
-	_flecks = GPUParticles3D.new()
-	_flecks.amount = 16
-	_flecks.lifetime = 0.45
-	_flecks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flecks = get_node_or_null(^"ToxicFlecks") as GPUParticles3D
+	if _flecks and _flecks.process_material is ParticleProcessMaterial:
+		var proc := (_flecks.process_material as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
+		if _is_live_flight:
+			proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+			proc.emission_sphere_radius = 0.16
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		grad.colors = PackedColorArray([
+			Color(cols[0].r, cols[0].g, cols[0].b, 0.95),
+			Color(cols[1].r, cols[1].g, cols[1].b, 0.72),
+			Color(cols[2].r, cols[2].g, cols[2].b, 0.0),
+		])
+		var gt := GradientTexture1D.new()
+		gt.gradient = grad
+		proc.color_ramp = gt
+		_flecks.process_material = proc
 
-	var proc := ParticleProcessMaterial.new()
-	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	proc.emission_sphere_radius = 0.16
-	proc.direction = Vector3.UP
-	proc.spread = 180.0
-	proc.initial_velocity_min = 0.35
-	proc.initial_velocity_max = 1.15
-	proc.gravity = Vector3(0.0, -0.6, 0.0)
-	proc.scale_min = 0.55
-	proc.scale_max = 1.25
-
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	grad.colors = PackedColorArray([
-		Color(cols[0].r, cols[0].g, cols[0].b, 0.95),
-		Color(cols[1].r, cols[1].g, cols[1].b, 0.72),
-		Color(cols[2].r, cols[2].g, cols[2].b, 0.0),
-	])
-	var grad_tex := GradientTexture1D.new()
-	grad_tex.gradient = grad
-	proc.color_ramp = grad_tex
-	_flecks.process_material = proc
-
-	var fleck_mesh := BoxMesh.new()
-	fleck_mesh.size = Vector3(0.07, 0.07, 0.03)
-	var fleck_mat := StandardMaterial3D.new()
-	fleck_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fleck_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fleck_mat.vertex_color_use_as_albedo = true
-	fleck_mesh.material = fleck_mat
-	_flecks.draw_pass_1 = fleck_mesh
-	add_child(_flecks)
-
-	_trail_pts.append(Vector3.ZERO)
+	if _is_live_flight:
+		_trail_pts.append(Vector3.ZERO)
 
 
 func _process(delta: float) -> void:
+	if not _is_live_flight:
+		return # Static preview mode when opened directly in editor / vfx_gym!
+
 	_elapsed += delta
 	if is_instance_valid(_target_node):
 		_end_pos = _target_node.global_position + Vector3(0.0, 0.95, 0.0)
@@ -143,23 +127,26 @@ func _process(delta: float) -> void:
 	var u := clampf(_elapsed / _duration, 0.0, 1.0)
 	if not _arrived:
 		var base_world := _start_pos.lerp(_end_pos, u)
-		# Slithering sine-wave undulation peaking mid-flight and zeroing at endpoints.
 		var env := sin(u * PI)
 		var wave_s := sin(u * TAU * 1.65 + _wave_phase) * 0.36 * env
 		var wave_y := cos(u * TAU * 1.2 + _wave_phase) * 0.24 * env + 0.32 * env
 		var head_world := base_world + _wave_side * wave_s + _wave_axis * wave_y
 		var head_local := to_local(head_world)
 
-		_head_orb.position = head_local
-		_flecks.position = head_local
+		if _head_orb:
+			_head_orb.position = head_local
+		if _flecks:
+			_flecks.position = head_local
 		_trail_pts.push_front(head_local)
 		if _trail_pts.size() > TRAIL_SAMPLES:
 			_trail_pts.pop_back()
 
 		if u >= 1.0:
 			_arrived = true
-			_head_orb.visible = false
-			_flecks.emitting = false
+			if _head_orb:
+				_head_orb.visible = false
+			if _flecks:
+				_flecks.emitting = false
 	else:
 		if not _trail_pts.is_empty():
 			_trail_pts.pop_back()

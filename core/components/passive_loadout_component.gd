@@ -8,6 +8,8 @@ extends Node3D
 
 signal passives_changed
 
+const BURN_AURA_SCENE: PackedScene = preload("res://vfx/fire/burn_aura_3d.tscn")
+
 @export var max_slots: int = 2
 
 ## Ordered list of equipped passive IDs (up to max_slots).
@@ -108,7 +110,7 @@ func _instantiate_passive(passive_id: StringName) -> Node3D:
 			fx.name = &"FrostOrbit3D"
 			return fx
 		&"burn_aura":
-			var fx := BurnAura3D.new()
+			var fx := BURN_AURA_SCENE.instantiate() as BurnAura3D
 			fx.name = &"BurnAura3D"
 			return fx
 	return null

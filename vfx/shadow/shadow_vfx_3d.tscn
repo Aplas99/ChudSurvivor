@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://vfx/shadow/shadow_vfx_3d.gd" id="1_58qtf"]
+[ext_resource type="Material" path="res://vfx/shadow/mat_shadow_vortex.tres" id="2_f83sb"]
+[ext_resource type="Texture2D" path="res://vfx/textures/tex_soft_particle.tres" id="3_cfq8c"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_nqjbj"]
+
+[sub_resource type="Gradient" id="Gradient_572au"]
+offsets = PackedFloat32Array(0, 0.3, 1)
+colors = PackedColorArray(0.92, 0.76, 1, 0, 0.62, 0.25, 1, 0.85, 0.18, 0.04, 0.42, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_gjjo4"]
+gradient = SubResource("Gradient_572au")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_ddj8v"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.45
+emission_ring_radius = 0.55
+emission_ring_inner_radius = 0.15
+emission_ring_cone_angle = 90.0
+direction = Vector3(0, 1, 0)
+spread = 20.0
+initial_velocity_min = 0.75
+initial_velocity_max = 1.55
+gravity = Vector3(0, 0, 0)
+scale_min = 0.55
+scale_max = 1.15
+color_ramp = SubResource("GradientTexture1D_gjjo4")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cotqo"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("3_cfq8c")
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="QuadMesh_rrlpk"]
+material = SubResource("StandardMaterial3D_cotqo")
+size = Vector2(0.18, 0.34)
+
+[node name="ShadowVfx3D" type="Node3D" unique_id=582153139]
+script = ExtResource("1_58qtf")
+
+[node name="GroundVortex" type="MeshInstance3D" parent="." unique_id=233912258]
+transform = Transform3D(4.8, 0, 0, 0, -2.0981467e-07, 1, 0, -4.8, -4.371139e-08, 0, 0.06, 0)
+material_override = ExtResource("2_f83sb")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_nqjbj")
+
+[node name="ShadowWisps" type="GPUParticles3D" parent="." unique_id=2051674624]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+cast_shadow = 0
+amount = 14
+lifetime = 1.25
+process_material = SubResource("ParticleProcessMaterial_ddj8v")
+draw_pass_1 = SubResource("QuadMesh_rrlpk")

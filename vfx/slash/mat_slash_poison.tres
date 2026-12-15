@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://b0f1dlgirj8fq"]
+
+[ext_resource type="Shader" uid="uid://b7fpkktkfys3l" path="res://vfx/slash/slash_on_top.gdshader" id="1_fbyk4"]
+
+[sub_resource type="Gradient" id="Gradient_2oiij"]
+offsets = PackedFloat32Array(0, 0.28, 0.68, 1)
+colors = PackedColorArray(0.04, 0.18, 0.11, 0, 0.08, 0.52, 0.31, 0.82, 0.18, 0.92, 0.62, 0.96, 0.76, 1, 0.9, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_uc6rw"]
+gradient = SubResource("Gradient_2oiij")
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_fbyk4")
+shader_parameter/gradient = SubResource("GradientTexture1D_uc6rw")
+shader_parameter/use_shape_mask = false
+shader_parameter/tail_length = 0.82
+shader_parameter/taper = 0.6
+shader_parameter/edge_falloff = 1.5
+shader_parameter/erode_softness = 0.14
+shader_parameter/noise_scale = Vector2(10, 3)
+shader_parameter/opacity = 1.0
+shader_parameter/hdr_boost = 2.15

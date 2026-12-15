@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://vfx/shadow/shadow_vortex.gdshader" id="1_e5qfy"]
+[ext_resource type="Texture2D" path="res://vfx/textures/tex_wispy_noise.tres" id="2_frkt2"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_e5qfy")
+shader_parameter/noise_tex = ExtResource("2_frkt2")
+shader_parameter/outer_dark = null
+shader_parameter/swirl_purple = null
+shader_parameter/core_bright = null
+shader_parameter/spin_speed = null
+shader_parameter/twist_amount = null
+shader_parameter/hdr_boost = null
+shader_parameter/opacity = 0.92

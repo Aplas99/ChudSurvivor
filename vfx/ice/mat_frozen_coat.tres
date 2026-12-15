@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://vfx/ice/frozen_coat.gdshader" id="1_03x1l"]
+[ext_resource type="Texture2D" path="res://vfx/textures/tex_frost_normal.tres" id="2_rtcln"]
+[ext_resource type="Texture2D" path="res://vfx/textures/tex_frost_noise.tres" id="3_o5cuq"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_03x1l")
+shader_parameter/freeze_amount = 1.0
+shader_parameter/actor_base_y = null
+shader_parameter/actor_height = null
+shader_parameter/crust_thickness = null
+shader_parameter/frost_texture = ExtResource("3_o5cuq")
+shader_parameter/frost_normal_map = ExtResource("2_rtcln")
+shader_parameter/texture_scale = 2.4
+shader_parameter/normal_strength = 1.35
+shader_parameter/ice_deep = null
+shader_parameter/ice_mid = null
+shader_parameter/ice_frost = null
+shader_parameter/rim_glow = null
+shader_parameter/rim_hdr = null

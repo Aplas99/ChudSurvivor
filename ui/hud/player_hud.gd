@@ -131,7 +131,7 @@ func set_controls_hint_expanded(expanded: bool) -> void:
 		_hint_label.text = (
 			"LMB / Space: Combo   •   RMB / K: Block/Parry\n"
 			+ "Shift: Dodge   •   F: Sword Dash   •   Tab: Stats\n"
-			+ "H: Hood   •   C: Swap   •   Esc: Pause   •   F1: Hide"
+			+ "E: Shrine   •   C: Swap   •   ~: Dev   •   Esc: Pause   •   F1: Hide"
 		)
 	else:
 		_hint_label.text = "[F1] Controls"

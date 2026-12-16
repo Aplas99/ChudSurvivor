@@ -8,6 +8,7 @@ signal pause_toggled(is_paused: bool)
 signal swap_character_requested
 
 var card_draft: CardDraftOverlay
+var dev_menu: Node
 
 var _backdrop: ColorRect
 var _resume_button: Button
@@ -26,6 +27,8 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(card_draft) and card_draft.is_draft_open():
+		return
+	if is_instance_valid(dev_menu) and dev_menu.has_method(&"is_menu_open") and bool(dev_menu.call(&"is_menu_open")):
 		return
 	if event is InputEventKey:
 		var key_ev := event as InputEventKey

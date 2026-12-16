@@ -19,6 +19,7 @@ extends Node3D
 @export var spawn_hud: bool = true
 @export var enable_card_draft: bool = true
 @export var enable_pause_menu: bool = true
+@export var enable_dev_menu: bool = true
 
 var player: Player3D
 var enemy_spawner: EnemySpawner
@@ -26,6 +27,7 @@ var spawned_enemies: Array[Node3D] = []
 var hud: PlayerHud
 var card_draft: CardDraftOverlay
 var pause_menu: PauseMenu
+var dev_menu: DevMenu
 var run_rng: RunRng = RunRng.new()
 
 var _actors_root: Node3D
@@ -66,6 +68,14 @@ func _ready() -> void:
 		pause_menu.card_draft = card_draft
 		pause_menu.swap_character_requested.connect(swap_player_character)
 		add_child(pause_menu)
+
+	if enable_dev_menu:
+		dev_menu = DevMenu.new()
+		dev_menu.name = "DevMenu"
+		dev_menu.bind_level(self)
+		add_child(dev_menu)
+		if is_instance_valid(pause_menu):
+			pause_menu.dev_menu = dev_menu
 
 
 func _unhandled_input(event: InputEvent) -> void:

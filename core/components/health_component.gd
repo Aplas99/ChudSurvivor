@@ -95,6 +95,14 @@ func take_damage(amount: float, hitbox: HitboxComponent = null) -> void:
 	var final_damage := compute_mitigated_damage(amount)
 	if final_damage <= 0.0:
 		return
+	var p := get_parent()
+	if p != null:
+		var buffs := p.get_node_or_null(^"PowerupBuffs") as PowerupBuffComponent
+		if buffs != null:
+			final_damage = buffs.absorb_damage(final_damage)
+	if final_damage <= 0.0:
+		last_damage_taken = 0.0
+		return
 	last_damage_taken = final_damage
 	current_health = maxf(current_health - final_damage, 0.0)
 	damaged.emit(final_damage, hitbox)

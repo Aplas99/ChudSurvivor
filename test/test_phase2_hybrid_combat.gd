@@ -213,8 +213,8 @@ func _test_live_bullet_time_passives_and_reactions() -> void:
 	var instant_fin_card := load("res://data/cards/legendary/instant_transmission.tres") as CardData
 	_assert(frost_elem_card != null and fire_elem_card != null and poison_elem_card != null and lightning_elem_card != null and instant_fin_card != null,
 		"All 4 Legendary element-unlock cards and instant_transmission card must load")
-	_assert(lightning_elem_card.rarity == CardData.Rarity.LEGENDARY and lightning_elem_card.max_stacks == 1,
-		"Mr. Electric must be a single Legendary unlock card (max_stacks = 1)")
+	_assert(lightning_elem_card.rarity == CardData.Rarity.LEGENDARY and lightning_elem_card.max_stacks == 2,
+		"Mr. Electric must be a Legendary Dual-Infusion unlock card (max_stacks = 2 for Mastery)")
 
 	# Baseline Attack_3 stays clean Physical cleave (no default lightning)
 	var base_atk3 := player.weapon.combo_attacks[2]

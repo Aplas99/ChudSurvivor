@@ -53,6 +53,12 @@ var _experience: ExperienceComponent
 var _loadout: CardLoadoutComponent
 
 var _pending_levels: Array[int] = []
+var _pending_infusions: Array[Dictionary] = []
+var _pending_relic_offers: Array[Array] = []
+var _draft_mode: StringName = &"level_up"
+var _active_infusion_ability: StringName = &""
+var _active_infusion_elements: Array[StringName] = []
+var _active_relic_offer: Array[RelicData] = []
 var _current_offer: Array[CardData] = []
 var _picked_indices: Dictionary[int, bool] = {}
 var _picks_remaining: int = 0
@@ -121,6 +127,8 @@ func _process(delta: float) -> void:
 func bind_player(target_player: Player3D) -> void:
 	if _experience and _experience.leveled_up.is_connected(_on_player_leveled_up):
 		_experience.leveled_up.disconnect(_on_player_leveled_up)
+	if _loadout and _loadout.infusion_milestone_reached.is_connected(_on_infusion_milestone):
+		_loadout.infusion_milestone_reached.disconnect(_on_infusion_milestone)
 
 	_player = target_player
 	_experience = target_player.experience if target_player else null
@@ -128,6 +136,8 @@ func bind_player(target_player: Player3D) -> void:
 
 	if _experience:
 		_experience.leveled_up.connect(_on_player_leveled_up)
+	if _loadout:
+		_loadout.infusion_milestone_reached.connect(_on_infusion_milestone)
 
 
 ## Convenience hook for an AudioManager or level script to bind draft SFX/music at runtime.
@@ -165,6 +175,26 @@ func queue_level_up(new_level: int) -> void:
 		_open_next_draft()
 
 
+## Queues a Spell Brigade-style Milestone Elemental Infusion prompt for an Aux Weapon.
+func queue_infusion_draft(ability_id: StringName, slot_index: int) -> void:
+	_pending_infusions.append({"ability_id": ability_id, "slot": slot_index})
+	if not _is_open:
+		_open_next_draft()
+
+
+## Queues a Megabonk-style 3-choice Dungeon Relic draft from a RelicShrine3D.
+func queue_relic_draft(relics: Array[RelicData]) -> void:
+	if relics.is_empty():
+		return
+	_pending_relic_offers.append(relics)
+	if not _is_open:
+		_open_next_draft()
+
+
+func get_draft_mode() -> StringName:
+	return _draft_mode
+
+
 ## Selects the card at `index`.
 ## Interactive UI handlers pass `respect_input_lock = true` so accidental clicks
 ## or key presses during the reveal animation are ignored; programmatic callers
@@ -191,8 +221,15 @@ func pick_card_at(index: int, respect_input_lock: bool = false) -> bool:
 				AudioManager.play_ui_sfx(self, &"card_pick_rare")
 			_:
 				AudioManager.play_ui_sfx(self, &"card_pick_normal")
-	if _loadout:
-		_loadout.add_card(card)
+	if _draft_mode == &"infusion":
+		if _loadout and index < _active_infusion_elements.size():
+			_loadout.add_ability_infusion(_active_infusion_ability, _active_infusion_elements[index])
+	elif _draft_mode == &"relic":
+		if _player and _player.relics and index < _active_relic_offer.size():
+			_player.relics.add_relic(_active_relic_offer[index])
+	else:
+		if _loadout:
+			_loadout.add_card(card)
 	card_chosen.emit(card)
 
 	if index < _card_buttons.size():
@@ -232,35 +269,93 @@ func _on_player_leveled_up(new_level: int) -> void:
 	queue_level_up(new_level)
 
 
+func _on_infusion_milestone(ability_id: StringName, slot_index: int) -> void:
+	queue_infusion_draft(ability_id, slot_index)
+
+
 func _open_next_draft() -> void:
-	if _pending_levels.is_empty():
+	if _pending_infusions.is_empty() and _pending_relic_offers.is_empty() and _pending_levels.is_empty():
 		return
 	if card_pool == null:
 		card_pool = CardPool.create_default()
 
-	var lvl: int = _pending_levels.pop_front()
-	var owned := _loadout.card_stacks if _loadout else {}
-	var owned_passives := _loadout.passive_levels if _loadout else {}
-	var owned_elements := _loadout.unlocked_elements if _loadout else {}
-	var max_slots := _player.passives.max_slots if (_player and _player.passives) else 2
-	var guarantee_passive := (lvl == 2 and owned_passives.is_empty())
-	_current_offer = card_pool.roll_draft(
-		maxi(offer_count, 1),
-		owned,
-		allow_red_cards,
-		owned_passives,
-		max_slots,
-		guarantee_passive,
-		owned_elements
-	)
+	var lvl := 0
+	var header_text := ""
+	_active_infusion_ability = &""
+	_active_infusion_elements.clear()
+	_active_relic_offer.clear()
+
+	if not _pending_infusions.is_empty():
+		_draft_mode = &"infusion"
+		var req: Dictionary = _pending_infusions.pop_front()
+		_active_infusion_ability = req["ability_id"]
+		var slot_idx: int = int(req.get("slot", 1))
+		var existing: Array = _loadout.get_ability_infusions(_active_infusion_ability) if _loadout else []
+		var elems: Array[StringName] = InfusionRegistry.ALL_ELEMENTS.duplicate()
+		if card_pool.draft_rng:
+			for i in range(elems.size() - 1, 0, -1):
+				var j := card_pool.draft_rng.randi_range(0, i)
+				var tmp: StringName = elems[i]
+				elems[i] = elems[j]
+				elems[j] = tmp
+		else:
+			elems.shuffle()
+		_current_offer.clear()
+		for i in mini(3, elems.size()):
+			var el: StringName = elems[i]
+			_active_infusion_elements.append(el)
+			var preview := InfusionRegistry.preview_with(existing, el)
+			var syn := CardData.new()
+			syn.id = StringName("infuse_%s_%s" % [String(_active_infusion_ability), String(el)])
+			syn.title = "%s (%s)" % [String(preview["name"]), String(el).capitalize()]
+			syn.rarity = CardData.Rarity.LEGENDARY if (bool(preview["is_mastery"]) or bool(preview["is_compound"])) else CardData.Rarity.ADVANCED
+			syn.description_override = String(preview["summary"])
+			syn.flavor_text = "Infuses %s — Slot %d / 2" % [String(_active_infusion_ability).replace("_", " ").capitalize(), slot_idx]
+			_current_offer.append(syn)
+		header_text = "ELEMENTAL INFUSION  —  %s" % String(_active_infusion_ability).replace("_", " ").to_upper()
+	elif not _pending_relic_offers.is_empty():
+		_draft_mode = &"relic"
+		var relics: Array = _pending_relic_offers.pop_front()
+		_current_offer.clear()
+		for r in relics:
+			if r is RelicData:
+				var rd := r as RelicData
+				_active_relic_offer.append(rd)
+				var syn := CardData.new()
+				syn.id = rd.id
+				syn.title = rd.title
+				syn.rarity = CardData.Rarity.LEGENDARY
+				syn.description_override = rd.description
+				syn.flavor_text = "Dungeon Relic  •  Persists all run"
+				_current_offer.append(syn)
+		header_text = "RELIC SHRINE  —  CLAIM A RELIC"
+	else:
+		_draft_mode = &"level_up"
+		lvl = _pending_levels.pop_front()
+		var owned := _loadout.card_stacks if _loadout else {}
+		var owned_passives := _loadout.passive_levels if _loadout else {}
+		var owned_elements := _loadout.unlocked_elements if _loadout else {}
+		var max_slots := _player.passives.max_slots if (_player and _player.passives) else 2
+		var guarantee_passive := (lvl == 2 and owned_passives.is_empty())
+		_current_offer = card_pool.roll_draft(
+			maxi(offer_count, 1),
+			owned,
+			allow_red_cards,
+			owned_passives,
+			max_slots,
+			guarantee_passive,
+			owned_elements
+		)
+		header_text = "LEVEL UP!  —  LEVEL %d" % lvl
+
 	if _current_offer.is_empty():
-		if not _pending_levels.is_empty():
+		if not _pending_infusions.is_empty() or not _pending_relic_offers.is_empty() or not _pending_levels.is_empty():
 			_open_next_draft()
 		return
 
 	_kill_active_tweens()
 	_picked_indices.clear()
-	_picks_remaining = clampi(picks_per_level, 1, _current_offer.size())
+	_picks_remaining = 1 if _draft_mode != &"level_up" else clampi(picks_per_level, 1, _current_offer.size())
 	if not _is_open:
 		_saved_mouse_mode = Input.mouse_mode
 	_is_open = true
@@ -270,7 +365,7 @@ func _open_next_draft() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = true
 
-	_header_label.text = "LEVEL UP!  —  LEVEL %d" % lvl
+	_header_label.text = header_text
 	_update_subtitle()
 	_populate_cards()
 	_root.visible = true
@@ -297,7 +392,7 @@ func _finish_current_draft() -> void:
 	_picked_indices.clear()
 	_clear_card_buttons()
 
-	if not _pending_levels.is_empty():
+	if not _pending_infusions.is_empty() or not _pending_relic_offers.is_empty() or not _pending_levels.is_empty():
 		_open_next_draft()
 		return
 

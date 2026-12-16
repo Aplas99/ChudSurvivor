@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"momentum_boots"
+title = "Momentum Boots"
+description = "Moving and dashing builds Momentum, adding up to +40% MORE damage on your next hit."
+accent_color = Color(0.38, 0.94, 0.62, 1.0)
+effect_id = &"momentum_boots"

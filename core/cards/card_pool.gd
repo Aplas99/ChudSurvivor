@@ -16,6 +16,7 @@ const DEFAULT_NORMAL_PATHS: PackedStringArray = [
 	"res://data/cards/normal/hydrated_king.tres",
 	"res://data/cards/normal/personal_space.tres",
 	"res://data/cards/normal/hot_take.tres",
+	"res://data/cards/normal/dagger_fan.tres",
 	"res://data/cards/normal/multitasking.tres",
 	"res://data/cards/normal/high_voltage.tres",
 ]
@@ -284,8 +285,11 @@ func _is_card_eligible(
 		return false
 	if not card.passive_grant_id.is_empty():
 		var already_has := int(owned_passives.get(card.passive_grant_id, 0)) > 0
-		if not already_has and owned_passives.size() >= max_passive_slots:
-			return false
+		if not already_has:
+			if owned_passives.size() >= max_passive_slots:
+				return false
+			if PassiveLoadoutComponent.has_category_filled(owned_passives, card.passive_grant_id):
+				return false
 	return true
 
 

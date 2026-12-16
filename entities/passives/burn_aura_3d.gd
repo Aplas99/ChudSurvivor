@@ -115,6 +115,10 @@ func _do_pulse(radius: float) -> void:
 		hc.take_damage(dmg, null)
 		var status := StatusEffectComponent.ensure(enemy)
 		status.apply_burn(1, dps, StatusEffectComponent.BURN_BASE_DURATION, player)
+		if player and player.cards:
+			var inf := player.cards.get_ability_infusions(&"burn_aura")
+			if not inf.is_empty():
+				InfusionRegistry.apply_infusion_on_hit(player, enemy, hc.last_damage_taken, inf, ctx)
 		if fx_parent:
 			DamageNumber3D.spawn(fx_parent, enemy.global_position + Vector3(0.0, 1.25, 0.0), hc.last_damage_taken, 0.85)
 	if hit_any:

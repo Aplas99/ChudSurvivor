@@ -316,7 +316,11 @@ func _tick_idle(delta: float, player: Player3D) -> void:
 			player.global_position.x - _item_world_pos.x,
 			player.global_position.z - _item_world_pos.z
 		).length()
-		if flat_dist <= magnet_radius:
+		var eff_magnet := magnet_radius
+		var relics := player.get_node_or_null(^"RelicLoadout") as RelicLoadoutComponent
+		if relics:
+			eff_magnet += relics.xp_magnet_radius_bonus
+		if flat_dist <= eff_magnet:
 			collect()
 
 

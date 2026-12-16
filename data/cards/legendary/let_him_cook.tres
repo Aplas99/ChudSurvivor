@@ -8,6 +8,6 @@ id = &"let_him_cook"
 title = "Let Him Cook"
 rarity = 2
 flavor_text = "The kitchen is officially condemned."
-max_stacks = 1
+max_stacks = 2
 infusion_element = &"fire"
-trigger_effect_summary = "Attacks ignite Burn & Combo 3 detonates Flame Slam. Unlocks Fire enhancement cards."
+trigger_effect_summary = "Infuses Sword with Fire (2nd stack = Wildfire Mastery; mix with another element for Compound Infusion)."

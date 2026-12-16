@@ -8,6 +8,6 @@ id = &"toxic_chat"
 title = "Toxic Chat"
 rarity = 2
 flavor_text = "All-chat diff. Instant chat restriction."
-max_stacks = 1
+max_stacks = 2
 infusion_element = &"poison"
-trigger_effect_summary = "Attacks apply Poison & Combo 3 unleashes Venom Rend. Unlocks Poison enhancement cards."
+trigger_effect_summary = "Infuses Sword with Poison (2nd stack = Pandemic Mastery; mix with another element for Compound Infusion)."

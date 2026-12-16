@@ -206,11 +206,18 @@ func _materialize_boss(at: Vector3, wave: int, player_level: int) -> BossMonster
 
 func _on_boss_died(boss: BossMonster3D) -> void:
 	active_bosses.erase(boss)
+	if is_instance_valid(boss) and is_inside_tree():
+		var parent := actors_root if is_instance_valid(actors_root) else get_parent()
+		FloorPowerup3D.spawn(parent, boss.global_position, _draw_floor_powerup_kind())
 	boss_defeated.emit(boss)
 
 
 func get_walkable_point_count() -> int:
 	return _walkable_points.size()
+
+
+func get_walkable_points() -> Array[Vector3]:
+	return _walkable_points.duplicate()
 
 
 ## Immediately telegraphs and spawns `count` enemies at valid ring positions.
@@ -352,9 +359,23 @@ func _get_player_level() -> int:
 	return 1
 
 
-func _on_enemy_died(_enemy: Node) -> void:
+func _on_enemy_died(enemy: Node) -> void:
 	total_kills += 1
+	# Drop a temporary FloorPowerup3D every 8 kills (or from Brutes) via MarbleBag.
+	if enemy is Node3D and is_inside_tree() and (total_kills % 8 == 0):
+		var parent := actors_root if is_instance_valid(actors_root) else get_parent()
+		FloorPowerup3D.spawn(parent, (enemy as Node3D).global_position, _draw_floor_powerup_kind())
 	enemy_defeated.emit(total_kills)
+
+
+var _powerup_bag: MarbleBag = MarbleBag.new()
+
+
+func _draw_floor_powerup_kind() -> StringName:
+	if _powerup_bag.is_empty():
+		_powerup_bag.set_entries({&"xp_vacuum": 2, &"frenzy": 2, &"mana_surge": 2, &"shield": 2})
+		_powerup_bag.refill(wave_rng)
+	return _powerup_bag.draw(wave_rng)
 
 
 func _collect_spawn_points() -> void:

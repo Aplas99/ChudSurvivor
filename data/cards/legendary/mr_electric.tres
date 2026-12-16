@@ -8,6 +8,6 @@ id = &"mr_electric"
 title = "Mr. Electric"
 rarity = 2
 flavor_text = "Send them to the principal's office—charged to 10,000 volts."
-max_stacks = 1
+max_stacks = 2
 infusion_element = &"lightning"
-trigger_effect_summary = "Attacks apply Shock & Combo 3 calls down Lightning Strike. Unlocks Lightning enhancement cards."
+trigger_effect_summary = "Infuses Sword with Lightning (2nd stack = Thunderstorm Mastery; mix with another element for Compound Infusion)."

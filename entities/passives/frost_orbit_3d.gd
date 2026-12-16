@@ -137,6 +137,10 @@ func _check_orb_hits(orb_pos: Vector3) -> void:
 			HitSpark3D.spawn(fx_parent, enemy_center, dir, 0.85, Color(0.65, 2.35, 3.6, 1.0))
 			DamageNumber3D.spawn(fx_parent, enemy_center + Vector3(0.0, 0.35, 0.0), hc.last_damage_taken, 0.9)
 		ReactionResolver.resolve_hit(player, enemy, hc.last_damage_taken, ctx)
+		if player and player.cards:
+			var inf := player.cards.get_ability_infusions(&"frost_orbit")
+			if not inf.is_empty():
+				InfusionRegistry.apply_infusion_on_hit(player, enemy, hc.last_damage_taken, inf, ctx)
 
 
 func _sync_orb_count() -> void:

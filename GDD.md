@@ -1,8 +1,8 @@
 # Chud Survivor — Unified Game Design Document
 
-**Version 0.5 | Godot 4.8 | Verified Implementation Baseline + Integrated Roadmap**
+**Version 0.6 | Godot 4.8 | Verified Implementation Baseline + Integrated Roadmap**
 
-This document is the single source of truth for **Chud Survivor**, merging the verified implementation baseline ([DESIGN_DECISIONS.md](DESIGN_DECISIONS.md)) with the hybrid-combat, elemental-synergy, Bullet Time dodge, uncapped scaling, RNG architecture, and replayability roadmap.
+This document is the single source of truth for **Chud Survivor**, merging the verified implementation baseline ([DESIGN_DECISIONS.md](DESIGN_DECISIONS.md)) with the hybrid-combat, per-ability dual elemental infusions, 1-Aura + 1-Projectile auxiliary weapons, Megabonk-style 3D world powerups & relics, RNG architecture, and replayability roadmap.
 
 - **Sections 1–10 `[Baseline]`:** Verified directly against the current repository code and `.tres` resources. The baseline takes precedence where proposals have not yet been implemented.
 - **Sections 11–24 `[Proposed]`:** Integrated design direction, mechanics, RNG systems, Godot architecture, roadmap, and open decisions.
@@ -302,8 +302,20 @@ The existing controls and state machine in Sections 3–5 remain authoritative. 
 | **Passive Abilities** | Interval, persistent, or event-driven | Orbitals, auras, familiars, projectiles, and utility |
 | **Optional Class Ultimate** | Future manual input, unassigned | Burst or utility; not required for initial slice |
 
-- Start with **two passive ability slots** as an experimental limit; cards unlock or upgrade those abilities while existing stat cards retain unlimited stacking.
-- Do not introduce a separate inventory or new equipment slots until their purpose is proven. A full passive loadout should offer compatible upgrades rather than dead unlock cards.
+- **Auxiliary Weapon Slots (Strict 1 Aura + 1 Projectile Cap):**
+  - **1 Aura Slot:** Close-range persistent field around the player (e.g., *Burn Aura*).
+  - **1 Projectile Slot:** Autonomous ranged/orbital delivery (e.g., *Frost Orbit* orbiting crystals **or** *Blade Volley* homing daggers).
+  - Once a category slot is filled, drafts stop offering competing weapons of that same category and focus on upgrading/infusing the equipped weapon.
+- **Per-Ability 2-Slot Dual Elemental Infusions (Spell Brigade Style):**
+  - Both the **Sword** and each **Auxiliary Weapon** hold up to **2 elemental infusions** (`fire`, `frost`, `lightning`, `poison`):
+    - **Same + Same = Mastery:** *Wildfire* (`Fire+Fire`), *Absolute Zero* (`Frost+Frost`), *Thunderstorm* (`Lightning+Lightning`), *Pandemic* (`Poison+Poison`).
+    - **Mix A + B = Compound Infusion:** *Plasma* (`Fire+Lightning`), *Thermal Shock* (`Fire+Frost`), *Brimstone* (`Fire+Poison`), *Superconductor* (`Frost+Lightning`), *Cryotoxin* (`Frost+Poison`), *Toxic Current* (`Lightning+Poison`).
+  - **Dual Acquisition Paths:** Sword infusions come from Legendary Element cards (*Mr. Electric*, *Let Him Cook*, *Cold Shoulder*, *Toxic Chat*, stackable up to 2 elements); Auxiliary Weapons trigger dedicated **Milestone Infusion Drafts** at **Level 3** (Slot 1) and **Level 6** (Slot 2).
+- **Megabonk-Style 3D World Powerups & Relics:**
+  - **Temporary Floor Powerups (`FloorPowerup3D`):** Dropped by Brutes/Bosses & waves—*XP Vacuum* (collects all XP gems on map), *Frenzy* (`10s` attack/move speed surge), *Mana Surge* (`10s` free skills + rapid MP refill), *Aegis Shield* (`12s` damage-absorbing overshield).
+  - **3D Dungeon Relic Shrines (`RelicShrine3D`):** Spawned across walkable dungeon rooms/altars; opening offers 3 persistent **Relics** (*Offensive Defense*, *Parry Capacitor*, *Momentum Boots*, *Boss Slayer Knuckles*, *Magnet Charm*, *Glass Prism*) separate from level-up cards.
+- **Combo 3 Swappable Finishers & Perfect-Dodge Shortcut:** Baseline Combo 3 is a heavy Physical cleave; elemental unlocks/finisher cards swap Combo 3 into *Lightning Strike*, *Frost Nova*, *Flame Slam*, or *Venom Rend*, and *Flow State* makes a Perfect Dodge jump the player's next attack straight to Combo 3.
+- **Percentage-Based Regen:** Health regen uses `% Max HP/s` (`hp_regen_percent`) and mana regen cards use `+% Base MP Regen` (`mana_regen_percent`) rather than flat MP/s so Parries & Perfect Dodges stay central to mana management.
 - Activation is separate from delivery and element: passives never interrupt `ATTACK`/`BLOCK`/`DODGE` states and do not apply player-side hit-stop.
 - **Primer/Detonator Examples:**
   - *Frost Orbit* chills/freezes enemies → Combo 3 finisher **Shatters** them.

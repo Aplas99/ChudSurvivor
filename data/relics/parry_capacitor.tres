@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"parry_capacitor"
+title = "Parry Capacitor"
+description = "Landing a Perfect Parry supercharges your next melee hit for +75% MORE damage."
+accent_color = Color(1.0, 0.84, 0.26, 1.0)
+effect_id = &"parry_capacitor"

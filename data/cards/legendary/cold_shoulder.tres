@@ -8,6 +8,6 @@ id = &"cold_shoulder"
 title = "Cold Shoulder"
 rarity = 2
 flavor_text = "Left on read at absolute zero."
-max_stacks = 1
+max_stacks = 2
 infusion_element = &"frost"
-trigger_effect_summary = "Attacks apply Chill/Freeze & Combo 3 unleashes Frost Nova. Unlocks Frost enhancement cards."
+trigger_effect_summary = "Infuses Sword with Frost (2nd stack = Absolute Zero Mastery; mix with another element for Compound Infusion)."

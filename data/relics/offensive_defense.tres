@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"offensive_defense"
+title = "Offensive Defense"
+description = "Grants +1% Melee Damage for every 1 point of Armor."
+accent_color = Color(0.42, 0.78, 1.0, 1.0)
+effect_id = &"offensive_defense"

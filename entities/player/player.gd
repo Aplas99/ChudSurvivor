@@ -66,6 +66,8 @@ enum State { LOCOMOTION, ATTACK, SWORD_DASH, DODGE, BLOCK, HURT, DEATH }
 var outfit: CharacterOutfit
 var time: TimeScaleComponent
 var passives: PassiveLoadoutComponent
+var relics: RelicLoadoutComponent
+var powerups: PowerupBuffComponent
 
 ## Unit XZ facing vector (read by DefenseController for frontal guard checks).
 var facing_dir: Vector3 = Vector3.BACK
@@ -117,6 +119,16 @@ func _ready() -> void:
 		passives = PassiveLoadoutComponent.new()
 		passives.name = &"PassiveLoadout"
 		add_child(passives)
+	relics = get_node_or_null(^"RelicLoadout") as RelicLoadoutComponent
+	if relics == null:
+		relics = RelicLoadoutComponent.new()
+		relics.name = &"RelicLoadout"
+		add_child(relics)
+	powerups = get_node_or_null(^"PowerupBuffs") as PowerupBuffComponent
+	if powerups == null:
+		powerups = PowerupBuffComponent.new()
+		powerups.name = &"PowerupBuffs"
+		add_child(powerups)
 	if cards:
 		passives.sync_from_levels(cards.passive_levels)
 	var feedback := HitFeedbackService.get_service(self)
@@ -157,6 +169,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	var dt := delta * time.scale
 	_update_timers(dt)
+	if relics:
+		relics.tick_movement(Vector2(velocity.x, velocity.z).length() * dt, dt)
 
 	if not is_on_floor():
 		velocity.y -= gravity * dt
@@ -405,7 +419,8 @@ func _try_start_sword_dash() -> void:
 		return
 	if state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
 		return
-	var mana_cost := 0.0 if (cards and cards.free_sword_dash) else sword_dash_mana_cost
+	var free_mana := (cards != null and cards.free_sword_dash) or (powerups != null and powerups.is_mana_free())
+	var mana_cost := 0.0 if free_mana else sword_dash_mana_cost
 	if mana and not mana.spend(mana_cost):
 		return
 
@@ -645,10 +660,23 @@ func _enable_attack_hitbox(atk: AttackData) -> void:
 
 
 func _on_hitbox_landed(target: Node) -> void:
+	if relics and hitbox and target is Node3D:
+		var relic_mult := relics.consume_hit_damage_multiplier(target)
+		if relic_mult > 1.001:
+			var bonus_dmg := hitbox.damage * (relic_mult - 1.0)
+			var thc := target.get_node_or_null(^"HealthComponent") as HealthComponent
+			if thc and not thc.is_dead():
+				thc.take_damage(bonus_dmg, null)
+				var fx_p := get_tree().current_scene if get_tree().current_scene else get_tree().root
+				DamageNumber3D.spawn(fx_p, (target as Node3D).global_position + Vector3(0.0, 1.45, 0.0), thc.last_damage_taken, 1.35)
 	if cards and hitbox:
 		cards.notify_attack_hit(self, target, hitbox.damage)
 	if hitbox and hitbox.hit_context:
 		ReactionResolver.resolve_hit(self, target, hitbox.damage, hitbox.hit_context)
+		if cards:
+			var sword_inf := cards.get_ability_infusions(&"sword")
+			if sword_inf.size() >= 2:
+				InfusionRegistry.apply_infusion_on_hit(self, target, hitbox.damage, sword_inf, hitbox.hit_context)
 	if _current_attack and _current_attack.vfx and hitbox:
 		var contact := hitbox.global_position
 		if target is Node3D:
@@ -834,11 +862,13 @@ func _play_attack_anim(atk: AttackData) -> void:
 
 
 func _get_effective_move_speed() -> float:
-	return cards.get_effective_move_speed() if cards else move_speed
+	var base := cards.get_effective_move_speed() if cards else move_speed
+	return base * (powerups.get_move_speed_multiplier() if powerups else 1.0)
 
 
 func _get_attack_speed_multiplier() -> float:
-	return cards.attack_speed_multiplier if cards else 1.0
+	var base := cards.attack_speed_multiplier if cards else 1.0
+	return base * (powerups.get_attack_speed_multiplier() if powerups else 1.0)
 
 
 func _get_effective_dodge_cooldown() -> float:

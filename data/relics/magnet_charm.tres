@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RelicData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"magnet_charm"
+title = "Magnet Charm"
+description = "+3.5m XP pickup magnet radius and +25% Temporary Floor Powerup duration."
+accent_color = Color(0.74, 0.56, 1.0, 1.0)
+effect_id = &"magnet_charm"
+xp_magnet_radius_bonus = 3.5
+powerup_duration_percent = 0.25

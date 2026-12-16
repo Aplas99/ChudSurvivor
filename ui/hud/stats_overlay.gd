@@ -156,6 +156,9 @@ func refresh() -> void:
 	var shatters := cards.shatter_count if cards else 0
 	var plasmas := cards.plasma_count if cards else 0
 	_utility_rows["reactions"].text = "Shatter %d  •  Plasma %d" % [shatters, plasmas]
+	var sword_inf := String(cards.get_ability_infusion_info(&"sword").get("name", "Uninfused")) if cards else "Uninfused"
+	var relic_count := player.relics.collected_relics.size() if player.relics else 0
+	_utility_rows["infusions"].text = "Sword: %s  •  Relics: %d" % [sword_inf, relic_count]
 
 	# Rebuild collected card pills only when card count changes
 	if total_cards != _last_card_count:
@@ -316,6 +319,7 @@ func _build_ui() -> void:
 		["dodge_window", "Perfect Dodge"],
 		["dash_cost", "Sword Dash"],
 		["reactions", "Reactions"],
+		["infusions", "Infusion & Relics"],
 	], _utility_rows)
 
 	var divider2 := HSeparator.new()

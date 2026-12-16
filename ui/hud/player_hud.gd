@@ -281,18 +281,24 @@ func _draw_hud() -> void:
 	_draw_ability_row(x, y, inner_w)
 	y += SLOT_HEIGHT + ROW_GAP
 
-	# Row 2: HP Bar
+	# Row 2: HP Bar (+ Aegis Shield overlay if active)
 	var health := player.health
 	if health:
+		var shield_hp := player.powerups.shield_hp if (player.powerups and player.powerups.has_buff(&"shield")) else 0.0
+		var hp_label := "HP  %d / %d" % [roundi(health.current_health), roundi(health.max_health)]
+		var right_hp := "+%d SHD" % roundi(shield_hp) if shield_hp > 0.0 else ""
 		_draw_bar(
 			Vector2(x, y),
 			Vector2(inner_w, HP_HEIGHT),
 			health.current_health / maxf(health.max_health, 1.0),
 			HP_COLOR,
-			"HP  %d / %d" % [roundi(health.current_health), roundi(health.max_health)],
-			"",
+			hp_label,
+			right_hp,
 			13
 		)
+		if shield_hp > 0.0:
+			var shd_ratio := clampf(shield_hp / maxf(health.max_health, 1.0), 0.0, 1.0)
+			_canvas.draw_rect(Rect2(Vector2(x, y), Vector2(inner_w * shd_ratio, 4.0)), Color(0.32, 0.96, 0.68, 0.95))
 	y += HP_HEIGHT + ROW_GAP
 
 	# Row 3: MP Bar
@@ -347,6 +353,7 @@ func _draw_hud() -> void:
 		)
 
 	_draw_boss_bar(vp)
+	_draw_world_buffs_strip(x, cluster_y, inner_w)
 
 
 func _find_active_boss() -> BossMonster3D:
@@ -426,25 +433,29 @@ func _draw_ability_row(x: float, y: float, total_w: float) -> void:
 func _draw_passive_slot(rect: Rect2, slot_index: int) -> void:
 	_canvas.draw_style_box(_slot_style, rect)
 	var font := ThemeDB.fallback_font
-	var has_equipped := player.passives != null and slot_index < player.passives.equipped_ids.size()
+	var cat: StringName = &"aura" if slot_index == 0 else &"projectile"
+	var cat_label := "AURA SLOT" if slot_index == 0 else "PROJECTILE SLOT"
+	var pid: StringName = player.passives.get_passive_in_category(cat) if player.passives else &""
 
-	if has_equipped:
-		var pid := player.passives.equipped_ids[slot_index]
+	if not pid.is_empty():
 		var lvl := player.passives.get_passive_level(pid)
-		var accent := _get_passive_accent(pid)
+		var inf_info: Dictionary = player.cards.get_ability_infusion_info(pid) if player.cards else {}
+		var inf_name: String = String(inf_info.get("name", "")) if not String(inf_info.get("id", "")).is_empty() else ""
+		var accent: Color = inf_info.get("color", _get_passive_accent(pid)) if not inf_name.is_empty() else _get_passive_accent(pid)
 		_canvas.draw_rect(Rect2(rect.position, Vector2(4.0, rect.size.y)), accent)
 		_canvas.draw_rect(Rect2(rect.position + Vector2(4.0, 0.0), Vector2(rect.size.x - 4.0, rect.size.y)), Color(accent.r, accent.g, accent.b, 0.11))
 		_canvas.draw_rect(rect, Color(accent.r, accent.g, accent.b, 0.65), false, 1.0)
 
 		var label_name := String(pid).replace("_", " ").capitalize()
+		var header := ("%s • %s" % [cat_label.split(" ")[0], inf_name.to_upper()]) if not inf_name.is_empty() else cat_label
 		_canvas.draw_string(
 			font,
 			rect.position + Vector2(10.0, 14.0),
-			"PASSIVE %d" % (slot_index + 1),
+			header,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			rect.size.x - 16.0,
 			9,
-			Color(accent.r, accent.g, accent.b, 0.92)
+			Color(accent.r, accent.g, accent.b, 0.94)
 		)
 		_canvas.draw_string(
 			font,
@@ -459,7 +470,7 @@ func _draw_passive_slot(rect: Rect2, slot_index: int) -> void:
 		_canvas.draw_string(
 			font,
 			rect.position + Vector2(10.0, 14.0),
-			"PASSIVE %d" % (slot_index + 1),
+			cat_label,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			rect.size.x - 16.0,
 			9,
@@ -474,6 +485,42 @@ func _draw_passive_slot(rect: Rect2, slot_index: int) -> void:
 			11,
 			Color(0.58, 0.60, 0.68, 0.60)
 		)
+
+
+func _draw_world_buffs_strip(x: float, cluster_y: float, inner_w: float) -> void:
+	if not is_instance_valid(player):
+		return
+	var pills: Array[Dictionary] = []
+	if player.powerups:
+		for bid: StringName in [&"frenzy", &"mana_surge", &"shield"]:
+			if player.powerups.has_buff(bid):
+				pills.append({
+					"text": "%s %.1fs" % [FloorPowerup3D.get_display_name(bid), player.powerups.get_remaining(bid)],
+					"color": FloorPowerup3D.get_color(bid),
+				})
+	if player.relics and not player.relics.collected_relics.is_empty():
+		pills.append({
+			"text": "RELICS: %d" % player.relics.collected_relics.size(),
+			"color": READY_GOLD,
+		})
+	if pills.is_empty():
+		return
+
+	var font := ThemeDB.fallback_font
+	var pill_h := 16.0
+	var feedback := HitFeedbackService.get_service(self)
+	var offset_above := (BT_HEIGHT + 16.0) if (feedback and feedback.is_bullet_time_active()) else 8.0
+	var py := cluster_y - offset_above - pill_h
+	var px := x
+	for p in pills:
+		var txt: String = p["text"]
+		var col: Color = p["color"]
+		var pw := clampf(float(txt.length()) * 6.8 + 14.0, 74.0, inner_w * 0.48)
+		var r := Rect2(Vector2(px, py), Vector2(pw, pill_h))
+		_canvas.draw_rect(r, Color(0.05, 0.04, 0.08, 0.85))
+		_canvas.draw_rect(r, Color(col.r, col.g, col.b, 0.8), false, 1.0)
+		_canvas.draw_string(font, Vector2(px + 7.0, py + 12.0), txt, HORIZONTAL_ALIGNMENT_LEFT, pw - 10.0, 10, col)
+		px += pw + 6.0
 
 
 func _draw_finisher_badge(rect: Rect2) -> void:

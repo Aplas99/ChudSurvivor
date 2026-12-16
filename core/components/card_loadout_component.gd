@@ -7,6 +7,8 @@ extends Node
 
 signal card_added(card: CardData, total_stacks: int)
 signal stats_updated
+signal ability_infused(ability_id: StringName, element: StringName, combo_info: Dictionary)
+signal infusion_milestone_reached(ability_id: StringName, slot_index: int)
 
 @export var health: HealthComponent
 @export var mana: ManaComponent
@@ -22,6 +24,9 @@ var red_effects: Dictionary[StringName, int] = {}
 var trigger_effects: Dictionary[StringName, int] = {}
 ## Active passive ability levels unlocked/upgraded by cards.
 var passive_levels: Dictionary[StringName, int] = {}
+## Per-ability 2-slot elemental infusions keyed by ability ID
+## (&"sword", &"burn_aura", &"frost_orbit", &"arcane_volley") -> Array[StringName].
+var ability_infusions: Dictionary[StringName, Array] = {}
 ## Unlocked Combo 3 finisher stacks keyed by finisher ID (e.g. &"lightning_strike", &"frost_nova", &"flame_slam", &"venom_rend").
 var unlocked_finishers: Dictionary[StringName, int] = {}
 ## Unlocked attack elements granted by Legendary elemental cards (e.g. &"lightning", &"fire", &"frost", &"poison").
@@ -123,10 +128,21 @@ func add_card(card: CardData) -> void:
 		red_effects[card.special_effect_id] = int(red_effects.get(card.special_effect_id, 0)) + 1
 	if not card.trigger_effect_id.is_empty():
 		trigger_effects[card.trigger_effect_id] = int(trigger_effects.get(card.trigger_effect_id, 0)) + 1
+	var milestone_ability: StringName = &""
+	var milestone_slot: int = 0
 	if not card.passive_grant_id.is_empty():
-		passive_levels[card.passive_grant_id] = int(passive_levels.get(card.passive_grant_id, 0)) + 1
+		var new_lvl := int(passive_levels.get(card.passive_grant_id, 0)) + 1
+		passive_levels[card.passive_grant_id] = new_lvl
+		var cur_inf: Array = ability_infusions.get(card.passive_grant_id, [])
+		if new_lvl == 3 and cur_inf.size() < 1:
+			milestone_ability = card.passive_grant_id
+			milestone_slot = 1
+		elif new_lvl == 6 and cur_inf.size() < 2:
+			milestone_ability = card.passive_grant_id
+			milestone_slot = 2
 	if not card.infusion_element.is_empty():
 		unlocked_elements[card.infusion_element] = true
+		add_ability_infusion(&"sword", card.infusion_element, false)
 		var derived_fin := ComboFinisherRegistry.get_finisher_for_element(card.infusion_element)
 		if not derived_fin.is_empty():
 			unlocked_finishers[derived_fin] = int(unlocked_finishers.get(derived_fin, 0)) + 1
@@ -136,6 +152,8 @@ func add_card(card: CardData) -> void:
 
 	recalculate_stats(true)
 	card_added.emit(card, next_stacks)
+	if not milestone_ability.is_empty():
+		infusion_milestone_reached.emit(milestone_ability, milestone_slot)
 
 
 func get_card_stacks(card: CardData) -> int:
@@ -166,6 +184,52 @@ func has_passive(passive_id: StringName) -> bool:
 
 func has_element(element: StringName) -> bool:
 	return unlocked_elements.has(element)
+
+
+## Adds an elemental infusion to a specific ability (&"sword", &"burn_aura",
+## &"frost_orbit", &"arcane_volley") up to 2 slots (Mastery or Compound).
+func add_ability_infusion(ability_id: StringName, element: StringName, emit_update: bool = true) -> Dictionary:
+	if ability_id.is_empty() or not InfusionRegistry.ALL_ELEMENTS.has(element):
+		return InfusionRegistry.resolve([])
+	var list: Array = ability_infusions.get(ability_id, []).duplicate()
+	if list.size() < InfusionRegistry.MAX_SLOTS_PER_ABILITY:
+		list.append(element)
+	else:
+		list[InfusionRegistry.MAX_SLOTS_PER_ABILITY - 1] = element
+	ability_infusions[ability_id] = list
+	unlocked_elements[element] = true
+	var info := InfusionRegistry.resolve(list)
+	ability_infused.emit(ability_id, element, info)
+	if emit_update:
+		stats_updated.emit()
+	return info
+
+
+func get_ability_infusions(ability_id: StringName) -> Array:
+	return ability_infusions.get(ability_id, [])
+
+
+func get_ability_infusion_info(ability_id: StringName) -> Dictionary:
+	return InfusionRegistry.resolve(get_ability_infusions(ability_id))
+
+
+func export_infusions() -> Dictionary:
+	var out: Dictionary = {}
+	for k in ability_infusions:
+		out[k] = ability_infusions[k].duplicate()
+	return out
+
+
+func import_infusions(saved: Dictionary) -> void:
+	ability_infusions.clear()
+	for k in saved:
+		var arr: Array = []
+		for e in saved[k]:
+			arr.append(StringName(e))
+		ability_infusions[StringName(k)] = arr
+		for e in arr:
+			unlocked_elements[e] = true
+	stats_updated.emit()
 
 
 func get_effective_combo_finisher_id() -> StringName:
@@ -278,6 +342,16 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 		if not card.finisher_grant_id.is_empty():
 			combo_finisher_id = card.finisher_grant_id
 
+	# Apply persistent Dungeon Relic modifiers (Megabonk/RoR2 layer).
+	var parent_node := get_parent()
+	var relics := parent_node.get_node_or_null(^"RelicLoadout") as RelicLoadoutComponent if parent_node else null
+	if relics:
+		bonus_projectiles += relics.bonus_projectiles
+		bonus_lightning_bounces += relics.bonus_lightning_bounces
+		max_health_multiplier *= relics.max_health_multiplier
+		var total_armor := 0.0 if force_zero_armor else (_base_armor + bonus_armor)
+		melee_damage_multiplier += relics.get_armor_damage_bonus(total_armor)
+
 	# Apply Red-card rule-breaking overrides last.
 	RedCardEffects.modify_final_stats(self)
 
@@ -358,6 +432,9 @@ func notify_player_hurt(player: Player3D, damage_taken: float, from_hitbox: Hitb
 
 
 func notify_parry(player: Player3D, from_hitbox: HitboxComponent) -> void:
+	var relics := get_parent().get_node_or_null(^"RelicLoadout") as RelicLoadoutComponent if get_parent() else null
+	if relics:
+		relics.notify_parry()
 	CardTriggerDispatcher.on_parry(player, self, from_hitbox)
 	RedCardEffects.on_parry(player, self, from_hitbox)
 
@@ -384,6 +461,7 @@ func import_cards(cards: Array[CardData]) -> void:
 	passive_levels.clear()
 	unlocked_finishers.clear()
 	unlocked_elements.clear()
+	ability_infusions.erase(&"sword")
 	for card in cards:
 		if card == null:
 			continue
@@ -398,6 +476,7 @@ func import_cards(cards: Array[CardData]) -> void:
 			passive_levels[card.passive_grant_id] = int(passive_levels.get(card.passive_grant_id, 0)) + 1
 		if not card.infusion_element.is_empty():
 			unlocked_elements[card.infusion_element] = true
+			add_ability_infusion(&"sword", card.infusion_element, false)
 			var derived_fin := ComboFinisherRegistry.get_finisher_for_element(card.infusion_element)
 			if not derived_fin.is_empty():
 				unlocked_finishers[derived_fin] = int(unlocked_finishers.get(derived_fin, 0)) + 1

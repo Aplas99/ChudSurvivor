@@ -37,37 +37,83 @@ func is_full() -> bool:
 	return equipped_ids.size() >= max_slots
 
 
+## Enforces strict category slots: at most 1 Aura (&"burn_aura") and at most
+## 1 Projectile (&"frost_orbit" or &"arcane_volley").
+static func get_category(passive_id: StringName) -> StringName:
+	match passive_id:
+		&"burn_aura":
+			return &"aura"
+		&"frost_orbit", &"arcane_volley":
+			return &"projectile"
+	return &"misc"
+
+
+static func has_category_filled(owned_passives: Dictionary, passive_id: StringName) -> bool:
+	if int(owned_passives.get(passive_id, 0)) > 0:
+		return false
+	var cat := get_category(passive_id)
+	if cat == &"misc":
+		return false
+	for existing_id in owned_passives:
+		if int(owned_passives[existing_id]) > 0 and get_category(StringName(existing_id)) == cat:
+			return true
+	return false
+
+
+func get_passive_in_category(category: StringName) -> StringName:
+	for pid in equipped_ids:
+		if get_category(pid) == category:
+			return pid
+	return &""
+
+
 func can_accept(passive_id: StringName) -> bool:
 	if passive_id.is_empty():
 		return false
-	return has_passive(passive_id) or not is_full()
+	if has_passive(passive_id):
+		return true
+	if is_full():
+		return false
+	return not has_category_filled(passive_levels, passive_id)
 
 
-## Rebuilds/updates active passive nodes from an authoritative passive-level map.
+## Rebuilds/updates active passive nodes from an authoritative passive-level map,
+## enforcing max 1 Aura + max 1 Projectile.
 func sync_from_levels(desired_levels: Dictionary[StringName, int]) -> void:
 	if _player == null:
 		_player = get_parent() as Player3D
 
 	var next_ids: Array[StringName] = []
 	var next_levels: Dictionary[StringName, int] = {}
+	var used_categories: Dictionary[StringName, bool] = {}
 
 	# Preserve existing slot order first
 	for pid in equipped_ids:
 		var lvl := int(desired_levels.get(pid, 0))
 		if lvl > 0:
+			var cat := get_category(pid)
+			if cat != &"misc" and used_categories.has(cat):
+				continue
 			next_ids.append(pid)
 			next_levels[pid] = lvl
+			if cat != &"misc":
+				used_categories[cat] = true
 
-	# Add any newly unlocked passives up to max_slots
+	# Add any newly unlocked passives up to max_slots & category cap
 	for pid: StringName in desired_levels:
 		if next_levels.has(pid):
 			continue
 		var lvl := int(desired_levels[pid])
 		if lvl <= 0:
 			continue
+		var cat := get_category(pid)
+		if cat != &"misc" and used_categories.has(cat):
+			continue
 		if next_ids.size() < max_slots:
 			next_ids.append(pid)
 			next_levels[pid] = lvl
+			if cat != &"misc":
+				used_categories[cat] = true
 
 	equipped_ids = next_ids
 	passive_levels = next_levels
@@ -109,6 +155,10 @@ func _instantiate_passive(passive_id: StringName) -> Node3D:
 			var fx := FrostOrbit3D.new()
 			fx.name = &"FrostOrbit3D"
 			return fx
+		&"arcane_volley":
+			var volley := ArcaneVolley3D.new()
+			volley.name = &"ArcaneVolley3D"
+			return volley
 		&"burn_aura":
 			var fx := BURN_AURA_SCENE.instantiate() as BurnAura3D
 			fx.name = &"BurnAura3D"

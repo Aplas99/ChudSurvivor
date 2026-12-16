@@ -58,6 +58,8 @@ func _ready() -> void:
 			card_draft.card_pool.draft_rng = run_rng.draft_rng
 		card_draft.bind_player(player)
 
+	_spawn_relic_shrines()
+
 	if enable_pause_menu:
 		pause_menu = PauseMenu.new()
 		pause_menu.name = "PauseMenu"
@@ -84,6 +86,9 @@ func swap_player_character() -> void:
 	var saved_mp := -1.0
 	var saved_xp: Dictionary = {}
 	var saved_cards: Array[CardData] = []
+	var saved_infusions: Dictionary = {}
+	var saved_relics: Array[RelicData] = []
+	var saved_powerups: Dictionary = {}
 
 	if is_instance_valid(player):
 		saved_transform = player.global_transform
@@ -96,6 +101,11 @@ func swap_player_character() -> void:
 			saved_xp = player.experience.export_state()
 		if player.cards:
 			saved_cards = player.cards.export_cards()
+			saved_infusions = player.cards.export_infusions()
+		if player.relics:
+			saved_relics = player.relics.export_relics()
+		if player.powerups:
+			saved_powerups = player.powerups.export_state()
 		player.remove_from_group(&"player")
 		player.queue_free()
 
@@ -112,8 +122,14 @@ func swap_player_character() -> void:
 
 	if next_player.experience and not saved_xp.is_empty():
 		next_player.experience.import_state(saved_xp)
+	if next_player.relics and not saved_relics.is_empty():
+		next_player.relics.import_relics(saved_relics)
+	if next_player.powerups and not saved_powerups.is_empty():
+		next_player.powerups.import_state(saved_powerups)
 	if next_player.cards and not saved_cards.is_empty():
 		next_player.cards.import_cards(saved_cards)
+	if next_player.cards and not saved_infusions.is_empty():
+		next_player.cards.import_infusions(saved_infusions)
 	if saved_hp > 0.0 and next_player.health:
 		next_player.health.current_health = minf(saved_hp, next_player.health.max_health)
 	if saved_mp >= 0.0 and next_player.mana:
@@ -171,3 +187,44 @@ func _setup_enemy_spawner() -> void:
 
 	enemy_spawner.enemy_spawned.connect(func(enemy: Node3D) -> void:
 		spawned_enemies.append(enemy))
+
+
+func _spawn_relic_shrines(shrine_count: int = 2) -> void:
+	if enemy_spawner == null or shrine_count <= 0:
+		return
+	var pts := enemy_spawner.get_walkable_points()
+	if pts.is_empty():
+		return
+	var origin := player.global_position if is_instance_valid(player) else Vector3.ZERO
+	var far_pts: Array[Vector3] = []
+	for pt in pts:
+		if Vector2(pt.x - origin.x, pt.z - origin.z).length() >= 7.0:
+			far_pts.append(pt)
+	var pool := far_pts if not far_pts.is_empty() else pts
+	var picked: Array[Vector3] = []
+	for _attempt in 40:
+		if picked.size() >= shrine_count:
+			break
+		var idx := run_rng.map_rng.randi_range(0, pool.size() - 1)
+		var cand := pool[idx]
+		var too_close := false
+		for other in picked:
+			if cand.distance_squared_to(other) < 64.0:
+				too_close = true
+				break
+		if not too_close:
+			picked.append(cand)
+	for pos in picked:
+		var shrine := RelicShrine3D.spawn(_actors_root, pos)
+		if shrine:
+			shrine.opened.connect(_on_relic_shrine_opened)
+
+
+func _on_relic_shrine_opened(_shrine: RelicShrine3D, target_player: Player3D) -> void:
+	var offer := RelicLoadoutComponent.roll_relic_offer(3, run_rng.draft_rng)
+	if offer.is_empty():
+		return
+	if is_instance_valid(card_draft):
+		card_draft.queue_relic_draft(offer)
+	elif is_instance_valid(target_player) and target_player.relics:
+		target_player.relics.add_relic(offer[0])

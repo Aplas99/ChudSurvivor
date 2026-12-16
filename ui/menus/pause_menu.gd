@@ -11,6 +11,8 @@ var card_draft: CardDraftOverlay
 
 var _backdrop: ColorRect
 var _resume_button: Button
+var _volume_sliders: Dictionary[String, HSlider] = {}
+var _volume_value_labels: Dictionary[String, Label] = {}
 var _saved_time_scale: float = 1.0
 var _saved_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 
@@ -49,7 +51,9 @@ func set_paused(paused: bool) -> void:
 		Engine.time_scale = 1.0
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().paused = true
+		_sync_volume_sliders()
 		_backdrop.visible = true
+		AudioManager.play_ui_sfx(self, &"ui_pause_open")
 		if _resume_button:
 			_resume_button.grab_focus()
 	else:
@@ -57,6 +61,7 @@ func set_paused(paused: bool) -> void:
 		Engine.time_scale = _saved_time_scale
 		Input.mouse_mode = _saved_mouse_mode
 		_backdrop.visible = false
+		AudioManager.play_ui_sfx(self, &"ui_pause_close")
 	pause_toggled.emit(paused)
 
 
@@ -99,7 +104,7 @@ func _build_ui() -> void:
 	_backdrop.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(340, 0)
+	panel.custom_minimum_size = Vector2(380, 0)
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.1, 0.08, 0.07, 0.94)
 	panel_style.border_color = Color(0.76, 0.54, 0.28, 0.9)
@@ -144,11 +149,95 @@ func _build_ui() -> void:
 	vbox.add_child(_make_button("Restart Level", _on_restart_pressed))
 	vbox.add_child(_make_button("Quit Game", _on_quit_pressed))
 
+	_build_audio_controls(vbox)
+
+
+func _build_audio_controls(parent: VBoxContainer) -> void:
+	var sep := HSeparator.new()
+	parent.add_child(sep)
+
+	var header := Label.new()
+	header.text = "AUDIO"
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	header.add_theme_font_size_override(&"font_size", 13)
+	header.add_theme_color_override(&"font_color", Color(0.92, 0.80, 0.56, 0.92))
+	parent.add_child(header)
+
+	for bus_spec in [
+		{"bus": "Master", "label": "Master", "preview": &"ui_click", "preview_bus": "UI"},
+		{"bus": "SFX", "label": "SFX", "preview": &"sword_swing_light", "preview_bus": "SFX"},
+		{"bus": "UI", "label": "UI", "preview": &"ui_click", "preview_bus": "UI"},
+	]:
+		var bus_name: String = bus_spec["bus"]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 10)
+		parent.add_child(row)
+
+		var name_lbl := Label.new()
+		name_lbl.text = bus_spec["label"]
+		name_lbl.custom_minimum_size = Vector2(58, 0)
+		name_lbl.add_theme_font_size_override(&"font_size", 14)
+		name_lbl.add_theme_color_override(&"font_color", Color(0.90, 0.86, 0.78))
+		row.add_child(name_lbl)
+
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 100.0
+		slider.step = 1.0
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(slider)
+
+		var pct_lbl := Label.new()
+		pct_lbl.custom_minimum_size = Vector2(42, 0)
+		pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pct_lbl.add_theme_font_size_override(&"font_size", 13)
+		pct_lbl.add_theme_color_override(&"font_color", Color(0.84, 0.78, 0.68))
+		row.add_child(pct_lbl)
+
+		_volume_sliders[bus_name] = slider
+		_volume_value_labels[bus_name] = pct_lbl
+
+		var preview_cue: StringName = bus_spec["preview"]
+		var preview_bus: String = bus_spec["preview_bus"]
+		slider.value_changed.connect(func(val: float) -> void:
+			pct_lbl.text = "%d%%" % roundi(val)
+			var audio := AudioManager.get_service(self)
+			if audio:
+				audio.set_bus_volume(bus_name, val / 100.0, false)
+		)
+		slider.drag_ended.connect(func(_changed: bool) -> void:
+			var audio := AudioManager.get_service(self)
+			if audio:
+				audio.save_settings()
+				audio.play(preview_cue, {"force_2d": true, "bus": preview_bus, "ignore_cooldown": true})
+		)
+
+	_sync_volume_sliders()
+
+
+func _sync_volume_sliders() -> void:
+	var audio := AudioManager.get_service(self)
+	for bus_name in _volume_sliders.keys():
+		var pct := roundf((audio.get_bus_volume(bus_name) if audio else 0.85) * 100.0)
+		var slider := _volume_sliders[bus_name]
+		if is_instance_valid(slider):
+			slider.set_value_no_signal(pct)
+		var lbl := _volume_value_labels.get(bus_name, null) as Label
+		if is_instance_valid(lbl):
+			lbl.text = "%d%%" % roundi(pct)
+
 
 func _make_button(label_text: String, callback: Callable) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.custom_minimum_size = Vector2(0, 42)
 	btn.add_theme_font_size_override(&"font_size", 16)
-	btn.pressed.connect(callback)
+	btn.mouse_entered.connect(func() -> void:
+		AudioManager.play_ui_sfx(self, &"ui_hover")
+	)
+	btn.pressed.connect(func() -> void:
+		AudioManager.play_ui_sfx(self, &"ui_click")
+		callback.call()
+	)
 	return btn

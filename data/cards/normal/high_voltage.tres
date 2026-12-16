@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"high_voltage"
+title = "High Voltage"
+rarity = 0
+flavor_text = "Static shock turned into a chain letter."
+crit_chance = 0.1
+bonus_lightning_bounces = 2
+required_element = &"lightning"

@@ -29,9 +29,12 @@ static func modify_final_stats(loadout: CardLoadoutComponent) -> void:
 		loadout.attack_speed_multiplier += 1.0 * stacks
 
 	# Example 2: INFINITE COPIUM
-	# Removes Dodge & Sword Dash cooldowns and makes Sword Dash free (0 MP).
+	# Dodge cancels any attack frame with full-duration i-frames, and removes
+	# Sword Dash cooldown & MP cost.
 	if loadout.has_red_effect(&"infinite_copium"):
 		loadout.zero_dodge_cooldown = true
+		loadout.dodge_cancels_any_frame = true
+		loadout.full_dodge_iframes = true
 		loadout.zero_sword_dash_cooldown = true
 		loadout.free_sword_dash = true
 

@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://entities/enemies/boss/boss_zombie.gd" id="1_boss"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/zombie/UAL2_Standard_RM.glb" id="2_body"]
+[ext_resource type="Script" path="res://core/components/hurtbox_component.gd" id="3_hurtbox"]
+[ext_resource type="Script" path="res://core/components/health_component.gd" id="4_health"]
+[ext_resource type="Script" path="res://core/components/hit_flash_component.gd" id="5_flash"]
+[ext_resource type="Script" path="res://core/components/hitbox_component.gd" id="6_hitbox"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_boss"]
+radius = 0.38
+height = 1.7
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_boss_attack"]
+size = Vector3(2.35, 2.2, 2.3)
+
+[node name="BossZombie" type="CharacterBody3D" groups=["bosses", "enemies"]]
+collision_layer = 4
+collision_mask = 7
+script = ExtResource("1_boss")
+attack_damage = 22.0
+xp_reward = 240.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_boss")
+
+[node name="ModelPivot" type="Node3D" parent="."]
+
+[node name="Body" parent="ModelPivot" instance=ExtResource("2_body")]
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("3_hurtbox")
+team = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_boss")
+
+[node name="HealthComponent" type="Node" parent="." node_paths=PackedStringArray("hurtbox")]
+script = ExtResource("4_health")
+max_health = 5000.0
+hurtbox = NodePath("../Hurtbox")
+
+[node name="HitFlash" type="Node" parent="." node_paths=PackedStringArray("hurtbox", "target_root")]
+script = ExtResource("5_flash")
+hurtbox = NodePath("../Hurtbox")
+target_root = NodePath("../ModelPivot")
+
+[node name="AttackHitbox" type="Area3D" parent="."]
+collision_layer = 16
+collision_mask = 2
+monitoring = false
+monitorable = false
+script = ExtResource("6_hitbox")
+team = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="AttackHitbox"]
+shape = SubResource("BoxShape3D_boss_attack")

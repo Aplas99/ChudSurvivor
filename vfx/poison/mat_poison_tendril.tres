@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://vfx/poison/poison_tendril.gdshader" id="1_h5dd0"]
+[ext_resource type="Texture2D" path="res://vfx/textures/tex_wispy_noise.tres" id="2_ose3m"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_h5dd0")
+shader_parameter/noise_tex = ExtResource("2_ose3m")
+shader_parameter/head_color = null
+shader_parameter/mid_color = null
+shader_parameter/tail_dark = null
+shader_parameter/hdr_boost = null
+shader_parameter/opacity = 1.0
+shader_parameter/scroll_speed = null

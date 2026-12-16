@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cmwi438jshagr"]
+
+[ext_resource type="Shader" uid="uid://chyrsnrj8yhl3" path="res://vfx/fire/aura_edge_wall.gdshader" id="1_k8e0d"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_k8e0d")
+shader_parameter/core_color = Color(1, 0.92, 0.68, 1)
+shader_parameter/primary_color = Color(1, 0.52, 0.14, 1)
+shader_parameter/pulse_boost = 0.0
+shader_parameter/opacity = 0.55

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"billion_must_crit"
+title = "Billions Must Crit"
+rarity = 3
+flavor_text = "The damage ceiling has been deleted."
+crit_chance = 1.0
+crit_damage_percent = 1.0
+damage_more_multiplier = 3.0
+special_effect_id = &"billion_must_crit"
+special_effect_summary = "GAME-BREAKER: x3.0 Multiplicative Damage & +100% Over-Crit tier.\nMulti-tier crits compound exponentially toward 1B+ hits."

@@ -9,4 +9,5 @@ title = "Touch Grass"
 rarity = 0
 flavor_text = "Fresh air restores your vitality."
 max_health_flat = 25.0
+hp_regen_percent = 0.015
 move_speed_percent = 0.1

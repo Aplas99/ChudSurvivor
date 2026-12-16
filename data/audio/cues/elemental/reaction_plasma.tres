@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SfxCue" format=3]
+
+[ext_resource type="Script" path="res://core/resources/sfx_cue.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/elemental/reaction_plasma.wav" id="2_s1"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"reaction_plasma"
+streams = Array[AudioStream]([ExtResource("2_s1")])
+bus = "SFX"
+spatial = true
+volume_db = 0.5
+volume_jitter_db = 0.5
+pitch_scale = 1.0
+pitch_jitter = 0.05
+cooldown_sec = 0.07
+max_voices = 3
+priority = 10
+unit_size = 14.0
+max_distance = 42.0
+affected_by_bullet_time = true

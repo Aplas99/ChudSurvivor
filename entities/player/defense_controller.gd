@@ -27,11 +27,13 @@ signal guarded(hitbox: HitboxComponent, perfect: bool)
 ## Minimum dot(facing, to_attacker) for frontal guard (-0.15 = generous ~195° front arc).
 @export var guard_arc_dot: float = -0.15
 
-@export_category("Perfect Dodge")
+@export_category("Perfect Dodge & Bullet Time")
 @export var perfect_dodge_window: float = 0.18
+@export var perfect_dodge_rearm: float = 0.25
 @export var perfect_dodge_mana_reward: float = 8.0
-@export var perfect_dodge_slow_duration: float = 0.35
-@export var perfect_dodge_slow_scale: float = 0.3
+@export var bullet_time_duration: float = 1.15
+@export var bullet_time_enemy_scale: float = 0.25
+@export var bullet_time_player_scale: float = 0.92
 
 var block_active: bool = false
 var dash_guard_active: bool = false
@@ -42,6 +44,8 @@ var _rearm_timer: float = 0.0
 var _can_parry: bool = false
 var _dodging: bool = false
 var _dodge_time: float = 0.0
+var _dodge_rearm_timer: float = 0.0
+var _can_perfect_dodge: bool = true
 var _perfect_this_dodge: bool = false
 
 
@@ -60,6 +64,8 @@ func update_timers(delta: float) -> void:
 		_rearm_timer = maxf(_rearm_timer - delta, 0.0)
 	if _dodging:
 		_dodge_time += delta
+	else:
+		_dodge_rearm_timer = maxf(_dodge_rearm_timer - delta, 0.0)
 
 
 func begin_block() -> void:
@@ -80,11 +86,27 @@ func is_parry_window() -> bool:
 func begin_dodge() -> void:
 	_dodging = true
 	_dodge_time = 0.0
+	_can_perfect_dodge = _dodge_rearm_timer <= 0.0
 	_perfect_this_dodge = false
 
 
 func end_dodge() -> void:
 	_dodging = false
+	_dodge_rearm_timer = perfect_dodge_rearm
+
+
+func get_effective_perfect_dodge_window() -> float:
+	var bonus := 0.0
+	if _player is Player3D and (_player as Player3D).cards:
+		bonus = (_player as Player3D).cards.perfect_dodge_window_bonus
+	return perfect_dodge_window + bonus
+
+
+func get_effective_bullet_time_duration() -> float:
+	var bonus := 0.0
+	if _player is Player3D and (_player as Player3D).cards:
+		bonus = (_player as Player3D).cards.bullet_time_duration_bonus
+	return bullet_time_duration + bonus
 
 
 func guard(hitbox: HitboxComponent) -> HurtboxComponent.Result:
@@ -129,16 +151,22 @@ func _on_blocked(hitbox: HitboxComponent, perfect: bool) -> void:
 
 func _on_evaded(hitbox: HitboxComponent) -> void:
 	var is_invuln: bool = bool(_player.get(&"is_invulnerable")) if _player else false
-	if not _dodging or not is_invuln or _perfect_this_dodge \
-			or _dodge_time > perfect_dodge_window:
+	var eff_window := get_effective_perfect_dodge_window()
+	if not _dodging or not is_invuln or not _can_perfect_dodge or _perfect_this_dodge \
+			or _dodge_time > eff_window:
 		return
 	_perfect_this_dodge = true
 	if mana:
 		mana.restore(perfect_dodge_mana_reward)
 	var feedback := HitFeedbackService.get_service(self)
 	if feedback:
-		feedback.slow_motion(perfect_dodge_slow_duration, perfect_dodge_slow_scale)
-	_pulse(PulseIndicator3D.PERFECT_DODGE_COLOR, "PERFECT")
+		feedback.start_bullet_time(
+			get_effective_bullet_time_duration(),
+			bullet_time_enemy_scale,
+			bullet_time_player_scale
+		)
+	_pulse(PulseIndicator3D.PERFECT_DODGE_COLOR, "BULLET TIME")
+	AudioManager.play_sfx(self, &"perfect_dodge")
 	perfect_dodged.emit(hitbox)
 
 

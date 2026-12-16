@@ -19,7 +19,7 @@ signal died(enemy: Zombie3D)
 
 @export_group("Attack")
 @export var attack_reach: float = 1.65
-@export var attack_damage: float = 12.0
+@export var attack_damage: float = 13.0
 @export var attack_knockback: Vector3 = Vector3(0.0, 1.0, 4.5)
 @export var attack_speed: float = 1.0
 @export var attack_hit_start: float = 0.48
@@ -36,7 +36,7 @@ signal died(enemy: Zombie3D)
 @export_range(0.0, 2.0) var knockback_scale: float = 1.0
 @export var corpse_time: float = 0.6
 @export var corpse_fade_time: float = 0.4
-@export var xp_reward: float = 35.0
+@export var xp_reward: float = 24.0
 @export var drop_xp_pickups: bool = true
 @export var xp_pickup_style: XpPickup3D.PickupStyle = XpPickup3D.PickupStyle.GOLD_GEM
 
@@ -60,6 +60,7 @@ signal died(enemy: Zombie3D)
 
 var animation_player: AnimationPlayer
 var time: TimeScaleComponent
+var status: StatusEffectComponent
 var facing_dir: Vector3 = Vector3.BACK
 
 var _spawn_pos: Vector3 = Vector3.ZERO
@@ -76,6 +77,10 @@ func _ready() -> void:
 	add_to_group(&"enemies")
 	time = TimeScaleComponent.ensure(self)
 	time.scale_changed.connect(_on_time_scale_changed)
+	status = StatusEffectComponent.ensure(self)
+	var feedback := HitFeedbackService.get_service(self)
+	if feedback and feedback.is_bullet_time_active():
+		time.set_world_scale(feedback.get_enemy_time_scale())
 
 	if hurtbox:
 		hurtbox.hurt.connect(_on_hurt)
@@ -100,7 +105,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 
-	if (health and health.is_dead()) or _stagger_timer > 0.0:
+	if (health and health.is_dead()) or _stagger_timer > 0.0 or (status and status.is_frozen()):
 		_stagger_timer = maxf(_stagger_timer - dt, 0.0)
 		velocity.x = move_toward(velocity.x, 0.0, friction * dt)
 		velocity.z = move_toward(velocity.z, 0.0, friction * dt)
@@ -150,6 +155,7 @@ func _start_attack(to_target: Vector3) -> void:
 	velocity.z = 0.0
 	_attack_time = 0.0
 	_play_anim(&"scratch", attack_speed, true)
+	AudioManager.play_sfx_at(self, &"enemy_attack", global_position)
 
 
 func _update_attack(delta: float) -> void:
@@ -214,12 +220,13 @@ func _update_patrol(delta: float) -> void:
 
 
 func _move_in_direction(dir: Vector3, speed: float, delta: float) -> void:
+	var eff_speed := speed * (status.get_move_speed_multiplier() if status else 1.0)
 	facing_dir = dir
-	velocity.x = dir.x * speed
-	velocity.z = dir.z * speed
+	velocity.x = dir.x * eff_speed
+	velocity.z = dir.z * eff_speed
 	var target_yaw := atan2(dir.x, dir.z)
 	model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
-	_play_anim(&"walk", maxf(speed / 1.4, 0.75))
+	_play_anim(&"walk", maxf(eff_speed / 1.4, 0.75))
 
 
 func _on_hurt(from_hitbox: HitboxComponent) -> void:
@@ -244,6 +251,7 @@ func _on_died() -> void:
 		hurtbox.invulnerable = true
 	collision_layer = 0
 	_play_anim(&"hit", 0.8, true)
+	AudioManager.play_sfx_at(self, &"enemy_death", global_position)
 	_grant_kill_rewards()
 	died.emit(self)
 

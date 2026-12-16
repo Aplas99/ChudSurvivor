@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"exponential_gains"
+title = "Compound Interest"
+rarity = 2
+flavor_text = "Bro learned what exponents are."
+crit_chance = 0.25
+crit_damage_percent = 0.5
+damage_more_multiplier = 1.75

@@ -8,12 +8,13 @@ signal xp_changed(current_xp: float, xp_to_next: float, level: int)
 signal leveled_up(new_level: int)
 
 @export var starting_level: int = 1
-@export var base_xp_to_level: float = 100.0
-@export var xp_growth_multiplier: float = 1.35
+@export var base_xp_to_level: float = 200.0
+@export var xp_linear_step: float = 85.0
+@export var xp_quadratic_step: float = 20.0
 
 var level: int = 1
 var current_xp: float = 0.0
-var xp_to_next: float = 100.0
+var xp_to_next: float = 200.0
 var xp_gain_multiplier: float = 1.0
 
 
@@ -70,5 +71,10 @@ func import_state(state: Dictionary) -> void:
 	xp_changed.emit(current_xp, xp_to_next, level)
 
 
+func get_xp_required_for_level(lvl: int) -> float:
+	var n := float(maxi(lvl - 1, 0))
+	return roundf(base_xp_to_level + xp_linear_step * n + xp_quadratic_step * n * n)
+
+
 func _xp_required_for_level(lvl: int) -> float:
-	return roundf(base_xp_to_level * pow(xp_growth_multiplier, float(maxi(lvl - 1, 0))))
+	return get_xp_required_for_level(lvl)

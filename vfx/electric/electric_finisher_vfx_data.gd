@@ -50,6 +50,7 @@ func on_attack_start(
 	var speed := maxf(attack_speed_mult, 0.1)
 	var charge_dur := maxf((trigger_frames / AttackData.FPS) / speed, 0.1)
 	var weapon_node := _find_weapon_node(attacker)
+	AudioManager.play_sfx(attacker, &"electric_charge")
 
 	return ElectricCharge3D.spawn(
 		world_parent,
@@ -70,6 +71,9 @@ func on_attack_trigger(
 ) -> void:
 	if is_instance_valid(start_handle) and start_handle.has_method(&"stop_now"):
 		start_handle.call(&"stop_now")
+	var audio := AudioManager.get_service(attacker)
+	if audio:
+		audio.stop_cue(&"electric_charge")
 
 	var world_parent := resolve_world_parent(attacker)
 	if world_parent == null:
@@ -97,6 +101,7 @@ func on_attack_trigger(
 
 	if trigger_screen_shake > 0.0:
 		_add_camera_trauma(attacker, trigger_screen_shake)
+	AudioManager.play_sfx_at(attacker, &"electric_strike", ground_pos)
 
 
 func on_attack_hit(
@@ -121,6 +126,23 @@ func on_attack_hit(
 		owner_time
 	)
 
+	# Chain hops deal minor lightning damage, apply Shock, and can detonate Plasma.
+	if not chain_nodes.is_empty() and attacker != null:
+		AudioManager.play_sfx_at(attacker, &"electric_chain", contact_pos)
+		var w: Variant = attacker.get(&"weapon")
+		var c: Variant = attacker.get(&"cards")
+		var base_dmg: float = float(w.base_damage) if (w is WeaponData) else 18.0
+		var chain_dmg: float = (c.get_effective_melee_damage(base_dmg) if (c is CardLoadoutComponent) else base_dmg) * 0.45
+		var chain_ctx := HitContext.create(attacker, &"electric_finisher_chain", &"lightning", &"lightning", 1)
+		chain_ctx.status_element = &"lightning"
+		chain_ctx.status_amount = 35.0
+		for chained in chain_nodes:
+			var chc := chained.get_node_or_null(^"HealthComponent") as HealthComponent
+			if chc and not chc.is_dead():
+				chc.take_damage(chain_dmg, null)
+				DamageNumber3D.spawn(world_parent, chained.global_position + Vector3(0.0, 1.2, 0.0), chc.last_damage_taken, 1.05)
+				ReactionResolver.resolve_hit(attacker, chained, chc.last_damage_taken, chain_ctx)
+
 
 func _find_weapon_node(attacker: Node3D) -> Node3D:
 	var weapon := attacker.get_node_or_null(^"ModelPivot/RightHandSocket/Weapon") as Node3D
@@ -141,7 +163,12 @@ func _get_attacker_forward(attacker: Node3D) -> Vector3:
 
 func _find_chain_targets(attacker: Node3D, primary: Node3D) -> Array[Node3D]:
 	var result: Array[Node3D] = []
-	if primary == null or max_chain_hops <= 0 or chain_visual_radius <= 0.0 or not attacker.is_inside_tree():
+	var bonus_bounces := 0
+	var c: Variant = attacker.get(&"cards") if attacker != null else null
+	if c is CardLoadoutComponent:
+		bonus_bounces = (c as CardLoadoutComponent).bonus_lightning_bounces
+	var effective_hops := max_chain_hops + maxi(bonus_bounces, 0)
+	if primary == null or effective_hops <= 0 or chain_visual_radius <= 0.0 or not attacker.is_inside_tree():
 		return result
 
 	var candidates: Array[Dictionary] = []
@@ -161,7 +188,7 @@ func _find_chain_targets(attacker: Node3D, primary: Node3D) -> Array[Node3D]:
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["dist_sq"]) < float(b["dist_sq"])
 	)
-	for i in mini(max_chain_hops, candidates.size()):
+	for i in mini(effective_hops, candidates.size()):
 		result.append(candidates[i]["node"] as Node3D)
 	return result
 

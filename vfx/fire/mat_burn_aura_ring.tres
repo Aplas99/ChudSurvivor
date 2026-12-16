@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://q8g7avuon5ju"]
+
+[ext_resource type="Shader" uid="uid://bmqk57626glhx" path="res://vfx/fire/burn_aura_ring.gdshader" id="1_8qtga"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_8qtga")
+shader_parameter/aura_radius = 3.35
+shader_parameter/pulse_progress = 0.25
+shader_parameter/core_color = Color(1, 0.94, 0.72, 1)
+shader_parameter/primary_color = Color(1, 0.52, 0.14, 1)
+shader_parameter/deep_color = Color(0.72, 0.16, 0.05, 1)
+shader_parameter/hdr_boost = 1.65

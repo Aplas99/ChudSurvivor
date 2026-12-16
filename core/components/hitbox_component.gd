@@ -23,6 +23,8 @@ var screen_shake: float = 0.0
 var impact_size: float = 1.0
 var hit_spark_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 var suppress_default_hit_spark: bool = false
+var hit_sfx: StringName = &""
+var hit_context: HitContext = null
 
 var hit_targets: Dictionary[Node, bool] = {}
 
@@ -79,6 +81,7 @@ func activate_in_place(new_damage: float, world_knockback: Vector3) -> void:
 	knockback = world_knockback
 	hit_spark_tint = Color(0.0, 0.0, 0.0, 0.0)
 	suppress_default_hit_spark = false
+	hit_sfx = &""
 	reset_hits()
 	_active = true
 	monitoring = true

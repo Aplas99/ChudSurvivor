@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"flow_state"
+title = "Flow State"
+rarity = 2
+flavor_text = "Slip the blow. Answer with everything."
+perfect_dodge_window_bonus = 0.05
+bullet_time_duration_bonus = 0.25
+trigger_effect_id = &"perfect_dodge_finisher"
+trigger_effect_summary = "ON PERFECT DODGE: Your next attack immediately triggers your Combo 3 Finisher."

@@ -14,6 +14,8 @@ signal died
 ## Additive armor rating converted via K / (K + Armor). Every +1 Armor = +1% EHP when K = 100.
 @export var armor: float = 0.0
 @export var armor_constant: float = 100.0
+## Passive percentage HP regeneration per second (e.g. 0.015 = 1.5% Max HP/s).
+@export var hp_regen_percent: float = 0.0
 
 ## Product of all multiplicative % damage reduction sources: prod(1.0 - dr_i).
 var damage_reduction_multiplier: float = 1.0
@@ -25,6 +27,18 @@ func _ready() -> void:
 	current_health = max_health
 	if hurtbox:
 		hurtbox.hurt.connect(_on_hurt)
+
+
+func _physics_process(delta: float) -> void:
+	if is_dead() or hp_regen_percent <= 0.0 or current_health >= max_health:
+		return
+	var regen_amount := get_hp_regen_per_second() * delta
+	if regen_amount > 0.0:
+		heal(regen_amount)
+
+
+func get_hp_regen_per_second() -> float:
+	return max_health * maxf(hp_regen_percent, 0.0)
 
 
 func is_dead() -> bool:
@@ -56,7 +70,13 @@ func get_damage_reduction_percent() -> float:
 func compute_mitigated_damage(raw_amount: float) -> float:
 	if raw_amount <= 0.0:
 		return 0.0
-	return maxf(raw_amount * get_total_damage_multiplier(), 0.0)
+	var amp := 1.0
+	var parent_node := get_parent()
+	if parent_node != null:
+		var st := StatusEffectComponent.find(parent_node)
+		if st != null:
+			amp = st.get_incoming_damage_multiplier()
+	return maxf(raw_amount * amp * get_total_damage_multiplier(), 0.0)
 
 
 func set_max_health(new_max: float, heal_delta: bool = true) -> void:

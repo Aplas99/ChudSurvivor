@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"let_him_cook"
+title = "Let Him Cook"
+rarity = 2
+flavor_text = "The kitchen is officially condemned."
+max_stacks = 1
+infusion_element = &"fire"
+trigger_effect_summary = "Attacks ignite Burn & Combo 3 detonates Flame Slam. Unlocks Fire enhancement cards."

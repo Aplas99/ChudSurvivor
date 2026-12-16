@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"parry_pilled"
+title = "Parry Pilled"
+rarity = 1
+flavor_text = "Every frame-perfect block sends a message."
+armor = 20.0
+trigger_effect_id = &"parry_shock_pulse"
+trigger_effect_summary = "ON PARRY: Emits a radial Shock Pulse hitting nearby enemies."

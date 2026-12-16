@@ -7,7 +7,7 @@ extends Node
 signal changed(current: float, maximum: float)
 
 @export var max_mana: float = 50.0
-@export var regen_per_second: float = 2.0
+@export var regen_per_second: float = 1.3
 @export var start_full: bool = true
 
 var current_mana: float = 0.0

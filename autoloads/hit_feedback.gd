@@ -33,6 +33,11 @@ var parry_hit_stop: float = 0.08
 var parry_screen_shake: float = 0.45
 
 var _slow_until_usec: int = 0
+var _bullet_time_until_usec: int = 0
+var _bullet_time_enemy_scale: float = 1.0
+var _bullet_time_player_scale: float = 1.0
+var _bullet_time_cooldown_until_usec: int = 0
+var _bullet_time_overlay: BulletTimeOverlay
 
 
 func _ready() -> void:
@@ -43,14 +48,118 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if get_tree().paused:
 		return
-	if _slow_until_usec > 0 and Time.get_ticks_usec() >= _slow_until_usec:
+	var now := Time.get_ticks_usec()
+	if _slow_until_usec > 0 and now >= _slow_until_usec:
 		_slow_until_usec = 0
 		Engine.time_scale = 1.0
+	if _bullet_time_until_usec > 0:
+		if now >= _bullet_time_until_usec:
+			stop_bullet_time()
+		else:
+			_apply_bullet_time_to_actors()
 
 
 func reset_time_scale() -> void:
 	_slow_until_usec = 0
 	Engine.time_scale = 1.0
+	var was_bt := _bullet_time_until_usec > 0
+	_bullet_time_until_usec = 0
+	_bullet_time_enemy_scale = 1.0
+	_bullet_time_player_scale = 1.0
+	_apply_bullet_time_to_actors()
+	if was_bt and is_instance_valid(_bullet_time_overlay):
+		_bullet_time_overlay.trigger_exit()
+	var audio := AudioManager.get_service(self)
+	if audio:
+		audio.set_bullet_time_active(false)
+	_bullet_time_cooldown_until_usec = 0
+
+
+func is_bullet_time_active() -> bool:
+	return _bullet_time_until_usec > 0 and Time.get_ticks_usec() < _bullet_time_until_usec
+
+
+func get_bullet_time_remaining() -> float:
+	if not is_bullet_time_active():
+		return 0.0
+	return float(_bullet_time_until_usec - Time.get_ticks_usec()) / 1_000_000.0
+
+
+func get_enemy_time_scale() -> float:
+	return _bullet_time_enemy_scale if is_bullet_time_active() else 1.0
+
+
+func get_player_time_scale() -> float:
+	return _bullet_time_player_scale if is_bullet_time_active() else 1.0
+
+
+## True Bullet Time (Bayonetta / Witch-Time style): slows enemies heavily while
+## keeping the player fast and responsive. Includes a stacking guardrail so
+## zero-cooldown dodging cannot permanently lock the world in slow motion.
+func start_bullet_time(
+		duration: float,
+		enemy_scale: float = 0.25,
+		player_scale: float = 0.92
+) -> bool:
+	if duration <= 0.0:
+		return false
+	var now := Time.get_ticks_usec()
+	# Guardrail: do not infinitely stack while already in Bullet Time or during brief lockout.
+	if is_bullet_time_active() or now < _bullet_time_cooldown_until_usec:
+		return false
+	var clamped_dur := clampf(duration, 0.15, 6.0)
+	_bullet_time_enemy_scale = clampf(enemy_scale, 0.05, 1.0)
+	_bullet_time_player_scale = clampf(player_scale, 0.2, 1.5)
+	_bullet_time_until_usec = now + int(clamped_dur * 1_000_000.0)
+	_apply_bullet_time_to_actors()
+	_ensure_bullet_time_overlay()
+	if is_instance_valid(_bullet_time_overlay):
+		_bullet_time_overlay.trigger_enter()
+	var audio := AudioManager.get_service(self)
+	if audio:
+		audio.set_bullet_time_active(true)
+		audio.play(&"bullet_time_enter")
+	return true
+
+
+func stop_bullet_time() -> void:
+	var was_active := _bullet_time_until_usec > 0
+	if was_active:
+		_bullet_time_cooldown_until_usec = Time.get_ticks_usec() + 250_000
+	_bullet_time_until_usec = 0
+	_bullet_time_enemy_scale = 1.0
+	_bullet_time_player_scale = 1.0
+	_apply_bullet_time_to_actors()
+	if is_instance_valid(_bullet_time_overlay):
+		_bullet_time_overlay.trigger_exit()
+	var audio := AudioManager.get_service(self)
+	if audio:
+		audio.set_bullet_time_active(false)
+		if was_active:
+			audio.play(&"bullet_time_exit")
+
+
+func _ensure_bullet_time_overlay() -> void:
+	if is_instance_valid(_bullet_time_overlay) or not is_inside_tree():
+		return
+	_bullet_time_overlay = BulletTimeOverlay.new()
+	_bullet_time_overlay.name = &"BulletTimeOverlay"
+	add_child(_bullet_time_overlay)
+
+
+func _apply_bullet_time_to_actors() -> void:
+	if not is_inside_tree():
+		return
+	var enemy_s := _bullet_time_enemy_scale if _bullet_time_until_usec > 0 else 1.0
+	var player_s := _bullet_time_player_scale if _bullet_time_until_usec > 0 else 1.0
+	for enemy in get_tree().get_nodes_in_group(&"enemies"):
+		var ts := TimeScaleComponent.find(enemy)
+		if ts:
+			ts.set_world_scale(enemy_s)
+	for p in get_tree().get_nodes_in_group(&"player"):
+		var ts := TimeScaleComponent.find(p)
+		if ts:
+			ts.set_world_scale(player_s)
 
 
 func report_hit(hitbox: HitboxComponent, hurtbox: Area3D) -> void:
@@ -75,10 +184,25 @@ func report_hit(hitbox: HitboxComponent, hurtbox: Area3D) -> void:
 		HitSpark3D.spawn(parent, point, dir.normalized(), hitbox.impact_size, hitbox.hit_spark_tint)
 	DamageNumber3D.spawn(parent, point, shown_damage, hitbox.impact_size)
 
+	if hitbox.team == HitboxComponent.Team.PLAYER:
+		var audio := AudioManager.get_service(self)
+		if audio:
+			var cue_id := hitbox.hit_sfx
+			if cue_id.is_empty():
+				cue_id = &"hit_heavy" if hitbox.impact_size >= 1.35 else &"hit_melee"
+			audio.play_at(cue_id, point)
+			if hitbox.hit_context != null and hitbox.hit_context.crit_tiers > 0:
+				var crit_pitch := 1.0 + minf(float(hitbox.hit_context.crit_tiers - 1) * 0.08, 0.32)
+				audio.play(&"hit_crit", {"pitch_scale": crit_pitch})
+
 
 func report_block(hitbox: HitboxComponent, hurtbox: Area3D, perfect: bool) -> void:
 	hit_stop(hitbox, hurtbox, parry_hit_stop if perfect else block_hit_stop)
 	_shake_camera(hitbox, parry_screen_shake if perfect else block_screen_shake)
+
+	var audio := AudioManager.get_service(self)
+	if audio:
+		audio.play(&"parry_perfect" if perfect else &"block_hit")
 
 	var dir := hitbox.global_position - hurtbox.global_position
 	dir.y = 0.0

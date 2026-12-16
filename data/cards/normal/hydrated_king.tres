@@ -9,5 +9,5 @@ title = "Hydrated King"
 rarity = 0
 flavor_text = "Clear thoughts, full mana bar."
 max_mana_flat = 15.0
-mana_regen_flat = 1.5
+mana_regen_percent = 0.2
 xp_gain_percent = 0.15

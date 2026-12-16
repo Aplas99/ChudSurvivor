@@ -1,0 +1,217 @@
+[gd_scene format=4 uid="uid://s7tueuhi4p3v"]
+
+[ext_resource type="PackedScene" path="res://world/environment/dungeon_lighting.tscn" id="1_oh4pa"]
+[ext_resource type="Material" path="res://vfx/ice/mat_frozen_coat.tres" id="2_lknaj"]
+[ext_resource type="PackedScene" path="res://vfx/status/frozen_mist_3d.tscn" id="3_mywii"]
+[ext_resource type="Texture2D" uid="uid://d2jw2l60ajskl" path="res://vfx/textures/tex_soft_particle.tres" id="4_hatl6"]
+[ext_resource type="Material" path="res://vfx/shadow/mat_shadow_coat.tres" id="5_m138m"]
+[ext_resource type="PackedScene" path="res://vfx/shadow/shadow_vfx_3d.tscn" id="6_um71m"]
+[ext_resource type="PackedScene" path="res://vfx/fire/burn_aura_3d.tscn" id="8_6qgw8"]
+[ext_resource type="PackedScene" path="res://vfx/poison/dot_spread_tendril_3d.tscn" id="10_5uvln"]
+[ext_resource type="Material" uid="uid://b0f1dlgirj8fq" path="res://vfx/slash/mat_slash_poison.tres" id="12_wjqu2"]
+[ext_resource type="Material" uid="uid://bjcxlwrp1yrxo" path="res://vfx/slash/mat_slash_electric.tres" id="13_r6ach"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n8g45"]
+albedo_color = Color(0.09, 0.11, 0.16, 1)
+roughness = 0.82
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_aky80"]
+size = Vector2(28, 18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5bmu1"]
+albedo_color = Color(0.32, 0.36, 0.42, 1)
+roughness = 0.65
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_nm4ni"]
+radius = 0.36
+height = 1.72
+radial_segments = 20
+
+[sub_resource type="Gradient" id="Gradient_mc1vi"]
+offsets = PackedFloat32Array(0, 0.25, 0.75, 1)
+colors = PackedColorArray(0.85, 0.96, 1, 0, 0.75, 0.92, 1, 0.42, 0.45, 0.76, 0.98, 0.22, 0.35, 0.65, 0.95, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_qq8cx"]
+gradient = SubResource("Gradient_mc1vi")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_vuwrt"]
+emission_shape = 3
+emission_box_extents = Vector3(0.32, 0.65, 0.32)
+direction = Vector3(-0.3, 0.4, 0)
+initial_velocity_min = 0.25
+initial_velocity_max = 0.65
+gravity = Vector3(0, -0.35, 0)
+damping_min = 0.6
+damping_max = 1.2
+scale_min = 0.28
+scale_max = 0.65
+color_ramp = SubResource("GradientTexture1D_qq8cx")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0cy3h"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("4_hatl6")
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="QuadMesh_i57rc"]
+material = SubResource("StandardMaterial3D_0cy3h")
+size = Vector2(0.55, 0.55)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_44gdq"]
+albedo_color = Color(0.32, 0.36, 0.42, 1)
+roughness = 0.65
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_jdgs0"]
+radius = 0.36
+height = 1.72
+radial_segments = 20
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nii67"]
+albedo_color = Color(0.32, 0.36, 0.42, 1)
+roughness = 0.65
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_ly4de"]
+radius = 0.36
+height = 1.72
+radial_segments = 20
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_mf0oc"]
+_surfaces = [{
+"aabb": AABB(-0.049, -0.1696856, -1.2696856, 0.189, 2.8186018, 2.8186016),
+"attribute_data": PackedByteArray("AAAAAAAAAAAAAAAAAACAPyVJEj0AAAAAJUkSPQAAgD8lSZI9AAAAACVJkj0AAIA/t23bPQAAAAC3bds9AACAPyVJEj4AAAAAJUkSPgAAgD9u2zY+AAAAAG7bNj4AAIA/t21bPgAAAAC3bVs+AACAPwAAgD4AAAAAAACAPgAAgD8lSZI+AAAAACVJkj4AAIA/SZKkPgAAAABJkqQ+AACAP27btj4AAAAAbtu2PgAAgD+SJMk+AAAAAJIkyT4AAIA/t23bPgAAAAC3bds+AACAP9u27T4AAAAA27btPgAAgD8AAAA/AAAAAAAAAD8AAIA/kiQJPwAAAACSJAk/AACAPyVJEj8AAAAAJUkSPwAAgD+3bRs/AAAAALdtGz8AAIA/SZIkPwAAAABJkiQ/AACAP9u2LT8AAAAA27YtPwAAgD9u2zY/AAAAAG7bNj8AAIA/AABAPwAAAAAAAEA/AACAP5IkST8AAAAAkiRJPwAAgD8lSVI/AAAAACVJUj8AAIA/t21bPwAAAAC3bVs/AACAP0mSZD8AAAAASZJkPwAAgD/btm0/AAAAANu2bT8AAIA/btt2PwAAAABu23Y/AACAPwAAgD8AAAAAAACAPwAAgD8="),
+"format": 34359742487,
+"index_count": 168,
+"index_data": PackedByteArray("AAABAAIAAQADAAIAAgADAAQAAwAFAAQABAAFAAYABQAHAAYABgAHAAgABwAJAAgACAAJAAoACQALAAoACgALAAwACwANAAwADAANAA4ADQAPAA4ADgAPABAADwARABAAEAARABIAEQATABIAEgATABQAEwAVABQAFAAVABYAFQAXABYAFgAXABgAFwAZABgAGAAZABoAGQAbABoAGgAbABwAGwAdABwAHAAdAB4AHQAfAB4AHgAfACAAHwAhACAAIAAhACIAIQAjACIAIgAjACQAIwAlACQAJAAlACYAJQAnACYAJgAnACgAJwApACgAKAApACoAKQArACoAKgArACwAKwAtACwALAAtAC4ALQAvAC4ALgAvADAALwAxADAAMAAxADIAMQAzADIAMgAzADQAMwA1ADQANAA1ADYANQA3ADYANgA3ADgANwA5ADgA"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 58,
+"vertex_data": PackedByteArray("AAAAAGEKsD+XUMm+AAAAAPqY/j8PhaK/FMazu20Gtj+FOba+6miAPBz2CEDFG5O/tKQyvKpeuz9gTqC+bjT/PD6XEUDwaYG/oJOEvNz9vz9A5oe+LWU9PZwNGUDCa1u/FiquvKTRwz8/xFq+ac54PYw7H0DDmzC/24/VvM3Kxj+5ViK+U4uYPYIIJEACDgO/F0b6vIjdyD9IyM69WsSyPWlhJ0AF76a+TusNvZcByj/sWiu93b3KPfY4KUBmVQq+reocvXEyyj81B5M8rirgPdiHKUCjY2094fApvVVvyT8Cn5491MXyPdJMKECzDYA++9M0vUq7xz/3Ags+tCkBPsqMJUAfcuA+8HA9vRQdxT8QjkQ+q1AHPq5SIUBarR4/BKxDvRufwT8jDHs+A8QLPkqvG0Ahq0o/KHFHvT5PvT9W0pY+ZnUOPgK5FECbg3M/ObRIvaE+uD9Px60+KVwPPoSLDEA8Sow/KHFHvWKBsj/FCcI+ZnUOPk1HA0A4pZw/BKxDvVEurD83SdM+A8QLPl4i8j/Gkao/8HA9vY9epT8cQeE+q1AHPnoj3D+Q2LU/+9M0vSwtnj/zues+tCkBPlXpxD/ITL4/4fApvb22lj8givI+1MXyPTrQrD/XzMM/reocveoYjz+QlvU+rirgPeo3lD/iQsY/TusNvfZxhz8n0/Q+3b3KPUAEdz8gpcU/F0b6vJHAfz/rQvA+WsSyPRgiRj8F9sE/24/VvOwDcT8B+Oc+U4uYPZiLFj82RLs/FiquvIroYj9bE9w+ac54Pa770T5KqrE/oJOEvHqmVT87xMw+LWU9PWC3eD5qTqU/tKQyvGpyST91R7o+bjT/PNAttj2vYZY/FMazu9h8Pj+A5qQ+6miAPADfSb1qH4U/y2Hdok7xND9P9ow+SCGeIxDCLb5amGM/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//7////9//3//v////3//f/+/////f/9//78=")
+}]
+
+[node name="VfxGym" type="Node3D" unique_id=861012862]
+
+[node name="DungeonLighting" parent="." unique_id=893781175 instance=ExtResource("1_oh4pa")]
+
+[node name="Floor" type="MeshInstance3D" parent="." unique_id=869346490]
+material_override = SubResource("StandardMaterial3D_n8g45")
+mesh = SubResource("PlaneMesh_aky80")
+
+[node name="PreviewCamera" type="Camera3D" parent="." unique_id=1327209849]
+transform = Transform3D(1, 0, 0, 0, 0.8290376, 0.5591929, 0, -0.5591929, 0.8290376, 0, 7.6, 10.6)
+current = true
+fov = 46.0
+
+[node name="01_FrozenCoat" type="Node3D" parent="." unique_id=723294933]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 0)
+
+[node name="Label" type="Label3D" parent="01_FrozenCoat" unique_id=943368843]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+pixel_size = 0.0065
+billboard = 1
+modulate = Color(0.95, 0.97, 1, 1)
+text = "1. FROZEN COAT
+(Normal + Ice Shader)"
+font_size = 34
+outline_size = 10
+
+[node name="FrozenDummy" type="MeshInstance3D" parent="01_FrozenCoat" unique_id=610469965]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0)
+material_override = SubResource("StandardMaterial3D_5bmu1")
+material_overlay = ExtResource("2_lknaj")
+mesh = SubResource("CapsuleMesh_nm4ni")
+
+[node name="FrozenMist3D" parent="01_FrozenCoat" unique_id=1879002546 instance=ExtResource("3_mywii")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+process_material = SubResource("ParticleProcessMaterial_vuwrt")
+draw_pass_1 = SubResource("QuadMesh_i57rc")
+
+[node name="02_ShadowVfx" type="Node3D" parent="." unique_id=281848743]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0, 0)
+
+[node name="Label" type="Label3D" parent="02_ShadowVfx" unique_id=172400891]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+pixel_size = 0.0065
+billboard = 1
+modulate = Color(0.95, 0.97, 1, 1)
+text = "2. SHADOW VFX
+(Coat + Polar Vortex)"
+font_size = 34
+outline_size = 10
+
+[node name="ShadowDummy" type="MeshInstance3D" parent="02_ShadowVfx" unique_id=1608102504]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0)
+material_override = SubResource("StandardMaterial3D_44gdq")
+material_overlay = ExtResource("5_m138m")
+mesh = SubResource("CapsuleMesh_jdgs0")
+
+[node name="ShadowVfx3D" parent="02_ShadowVfx" unique_id=582153139 instance=ExtResource("6_um71m")]
+
+[node name="03_LolBurnAura" type="Node3D" parent="." unique_id=1367581380]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0, 0.6)
+
+[node name="Label" type="Label3D" parent="03_LolBurnAura" unique_id=564965076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+pixel_size = 0.0065
+billboard = 1
+modulate = Color(0.95, 0.97, 1, 1)
+text = "3. LOL AURA
+(Crisp Edge + Clear Center)"
+font_size = 34
+outline_size = 10
+
+[node name="PlayerDummy" type="MeshInstance3D" parent="03_LolBurnAura" unique_id=775951134]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0)
+material_override = SubResource("StandardMaterial3D_nii67")
+mesh = SubResource("CapsuleMesh_ly4de")
+
+[node name="BurnAura3D" parent="03_LolBurnAura" unique_id=79595199 instance=ExtResource("8_6qgw8")]
+transform = Transform3D(0.68, 0, 0, 0, 1, 0, 0, 0, 0.68, 0, 0, 0)
+
+[node name="04_PoisonTendril" type="Node3D" parent="." unique_id=710723962]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0, -0.5)
+
+[node name="Label" type="Label3D" parent="04_PoisonTendril" unique_id=1263537398]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+pixel_size = 0.0065
+billboard = 1
+modulate = Color(0.95, 0.97, 1, 1)
+text = "4. POISON TENDRIL
+(Wavy Ribbon + GPUParticles)"
+font_size = 34
+outline_size = 10
+
+[node name="DotSpreadTendril3D" parent="04_PoisonTendril" unique_id=1988198216 instance=ExtResource("10_5uvln")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 1.1, 1.05, 0)
+
+[node name="05_MultiColorSlashes" type="Node3D" parent="." unique_id=1001374117]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0, 2.5)
+
+[node name="Label" type="Label3D" parent="05_MultiColorSlashes" unique_id=827578271]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.45, 0)
+pixel_size = 0.0065
+billboard = 1
+modulate = Color(0.95, 0.97, 1, 1)
+text = "5. REUSABLE SLASH
+(Swap Gradient Only)"
+font_size = 34
+outline_size = 10
+
+[node name="PoisonSlashPreview" type="MeshInstance3D" parent="05_MultiColorSlashes" unique_id=110477874]
+transform = Transform3D(0.77905995, -0.25313193, 0.57357645, 0.309017, 0.95105654, 0, -0.5455036, 0.17724487, 0.81915206, -0.75, 0, 0)
+material_override = ExtResource("12_wjqu2")
+cast_shadow = 0
+instance_shader_parameters/erode = 0.08
+instance_shader_parameters/progress = 0.92
+instance_shader_parameters/seed = 0.42
+mesh = SubResource("ArrayMesh_mf0oc")
+
+[node name="ElectricSlashPreview" type="MeshInstance3D" parent="05_MultiColorSlashes" unique_id=1254773555]
+transform = Transform3D(0.77905995, -0.25313193, 0.57357645, 0.309017, 0.95105654, 0, -0.5455036, 0.17724487, 0.81915206, 0.75, 0, 0)
+material_override = ExtResource("13_r6ach")
+cast_shadow = 0
+instance_shader_parameters/erode = 0.08
+instance_shader_parameters/progress = 0.92
+instance_shader_parameters/seed = 0.77
+mesh = SubResource("ArrayMesh_mf0oc")

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SfxCue" format=3]
+
+[ext_resource type="Script" path="res://core/resources/sfx_cue.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/defense/perfect_dodge.wav" id="2_s1"]
+
+[resource]
+script = ExtResource("1_script")
+id = &"perfect_dodge"
+streams = Array[AudioStream]([ExtResource("2_s1")])
+bus = "SFX"
+spatial = false
+volume_db = -1.0
+volume_jitter_db = 0.3
+pitch_scale = 1.0
+pitch_jitter = 0.03
+cooldown_sec = 0.1
+max_voices = 2
+priority = 10
+affected_by_bullet_time = false

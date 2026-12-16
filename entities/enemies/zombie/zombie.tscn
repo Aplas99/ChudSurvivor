@@ -40,7 +40,7 @@ shape = SubResource("CapsuleShape3D_mcmnf")
 
 [node name="HealthComponent" type="Node" parent="." node_paths=PackedStringArray("hurtbox")]
 script = ExtResource("4_health")
-max_health = 50.0
+max_health = 65.0
 hurtbox = NodePath("../Hurtbox")
 
 [node name="HitFlash" type="Node" parent="." node_paths=PackedStringArray("hurtbox", "target_root")]

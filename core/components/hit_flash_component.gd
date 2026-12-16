@@ -16,6 +16,7 @@ var _material: ShaderMaterial
 var _tween: Tween
 var _time: TimeScaleComponent
 var _meshes: Array[MeshInstance3D] = []
+var _saved_overlays: Dictionary[int, Material] = {}
 
 
 func _ready() -> void:
@@ -58,8 +59,17 @@ func _refresh_meshes() -> void:
 
 func _apply_overlay(enabled: bool) -> void:
 	for mi in _meshes:
-		if is_instance_valid(mi):
-			mi.material_overlay = _material if enabled else null
+		if not is_instance_valid(mi):
+			continue
+		var mid := mi.get_instance_id()
+		if enabled:
+			if mi.material_overlay != _material:
+				_saved_overlays[mid] = mi.material_overlay
+			mi.material_overlay = _material
+		else:
+			if mi.material_overlay == _material:
+				mi.material_overlay = _saved_overlays.get(mid, null)
+			_saved_overlays.erase(mid)
 
 
 func _bind_time() -> void:

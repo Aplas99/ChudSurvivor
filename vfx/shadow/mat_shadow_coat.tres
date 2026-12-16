@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://vfx/shadow/shadow_coat.gdshader" id="1_a8785"]
+[ext_resource type="Texture2D" path="res://vfx/textures/tex_wispy_noise.tres" id="2_5jl5v"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_a8785")
+shader_parameter/noise_tex = ExtResource("2_5jl5v")
+shader_parameter/noise_scale = null
+shader_parameter/scroll_speed = null
+shader_parameter/core_dark = null
+shader_parameter/mid_violet = null
+shader_parameter/rim_purple = null
+shader_parameter/rim_hot = null
+shader_parameter/intensity = 1.0
+shader_parameter/rim_hdr = null

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"venom_rend"
+title = "Venom Rend"
+rarity = 1
+flavor_text = "Shadow and venom leave nothing standing."
+lifesteal_percent = 0.06
+dot_spread_radius = 1.5
+dot_spread_targets = 2
+required_element = &"poison"
+trigger_effect_summary = "Amplifies Poison & Shadow tendrils to spread further across the horde."

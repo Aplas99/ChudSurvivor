@@ -9,6 +9,8 @@ extends Node
 signal scale_changed(scale: float)
 
 var scale: float = 1.0
+var world_scale: float = 1.0
+var _hit_stop_scale: float = 1.0
 var _hit_stop_left: float = 0.0
 
 
@@ -16,7 +18,13 @@ func hit_stop(duration: float, held_scale: float) -> void:
 	if duration <= 0.0:
 		return
 	_hit_stop_left = maxf(_hit_stop_left, duration)
-	_set_scale(held_scale)
+	_hit_stop_scale = held_scale
+	_recompute_scale()
+
+
+func set_world_scale(new_world_scale: float) -> void:
+	world_scale = maxf(new_world_scale, 0.01)
+	_recompute_scale()
 
 
 func is_in_hit_stop() -> bool:
@@ -40,7 +48,13 @@ func _physics_process(_delta: float) -> void:
 	_hit_stop_left -= 1.0 / Engine.physics_ticks_per_second
 	if _hit_stop_left <= 0.0:
 		_hit_stop_left = 0.0
-		_set_scale(1.0)
+		_hit_stop_scale = 1.0
+		_recompute_scale()
+
+
+func _recompute_scale() -> void:
+	var target := _hit_stop_scale if _hit_stop_left > 0.0 else world_scale
+	_set_scale(target)
 
 
 func _set_scale(value: float) -> void:

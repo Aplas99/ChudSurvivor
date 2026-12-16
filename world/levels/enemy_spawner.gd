@@ -9,6 +9,8 @@ extends Node3D
 signal wave_changed(wave: int)
 signal enemy_spawned(enemy: Node3D)
 signal enemy_defeated(total_kills: int)
+signal boss_spawned(boss: BossMonster3D)
+signal boss_defeated(boss: BossMonster3D)
 
 enum SpawnMode {
 	DYNAMIC_AROUND_PLAYER,
@@ -17,6 +19,8 @@ enum SpawnMode {
 }
 
 @export var enemy_scene: PackedScene = preload("res://entities/enemies/zombie/zombie.tscn")
+@export var boss_scene: PackedScene = preload("res://entities/enemies/boss/boss_zombie.tscn")
+@export var boss_wave_interval: int = 3
 @export var spawn_mode: SpawnMode = SpawnMode.DYNAMIC_AROUND_PLAYER
 
 @export_group("Wave Pacing")
@@ -28,6 +32,13 @@ enum SpawnMode {
 @export var base_max_active: int = 8
 @export var max_active_cap: int = 18
 @export var telegraph_duration: float = 0.85
+
+@export_group("Difficulty Scaling")
+@export var wave_hp_scale_per_wave: float = 0.15
+@export var wave_damage_scale_per_wave: float = 0.08
+@export var player_level_hp_scale: float = 0.12
+@export var player_level_damage_scale: float = 0.10
+@export var wave_xp_scale_per_wave: float = 0.12
 
 @export_group("Spawn Ring")
 ## Enemies never spawn closer than this to the player.
@@ -44,6 +55,7 @@ var gridmap: GridMap
 var current_wave: int = 1
 var total_kills: int = 0
 var active_enemies: Array[Node3D] = []
+var active_bosses: Array[BossMonster3D] = []
 
 var _walkable_points: Array[Vector3] = []
 var _marker_points: Array[Vector3] = []
@@ -51,6 +63,10 @@ var _spawn_timer: float = 0.0
 var _wave_timer: float = 0.0
 var _pending_spawns: int = 0
 var _initial_burst_done: bool = false
+var _bosses_spawned_count: int = 0
+var _variant_bag: MarbleBag = MarbleBag.new()
+var _bag_wave: int = -1
+var wave_rng: RandomNumberGenerator = null
 
 
 func _ready() -> void:
@@ -65,7 +81,10 @@ func _physics_process(delta: float) -> void:
 	if _wave_timer >= wave_duration:
 		_wave_timer -= wave_duration
 		current_wave += 1
+		AudioManager.play_sfx(self, &"wave_start")
 		wave_changed.emit(current_wave)
+		if boss_wave_interval > 0 and (current_wave % boss_wave_interval) == 0:
+			spawn_boss_telegraphed()
 
 	_spawn_timer -= delta
 	if _spawn_timer > 0.0:
@@ -89,6 +108,105 @@ func _physics_process(delta: float) -> void:
 func get_active_count() -> int:
 	_prune_dead_refs()
 	return active_enemies.size()
+
+
+func get_primary_boss() -> BossMonster3D:
+	_prune_dead_refs()
+	for boss in active_bosses:
+		if is_instance_valid(boss) and boss.health and not boss.health.is_dead():
+			return boss
+	return null
+
+
+## Telegraphs a dramatic crimson-gold boss summoning portal and materializes a BossMonster3D.
+func spawn_boss_telegraphed() -> bool:
+	if boss_scene == null:
+		return false
+	var chosen := _pick_spawn_positions(1)
+	if chosen.is_empty():
+		var player := _find_player()
+		var fallback_pos := (player.global_position + Vector3(0.0, 0.0, -7.5)) if player else Vector3(0.0, 0.05, -6.0)
+		chosen.append(fallback_pos)
+	var at := chosen[0]
+	_pending_spawns += 1
+	var parent := actors_root if is_instance_valid(actors_root) else get_parent()
+	var portal := SpawnPortal3D.spawn(parent, at, Color(3.6, 0.45, 0.25, 1.0), telegraph_duration * 1.45, 2.35)
+	portal.ready_to_spawn.connect(func() -> void:
+		_pending_spawns = maxi(_pending_spawns - 1, 0)
+		_materialize_boss(at, current_wave, _get_player_level()))
+	return true
+
+
+## Spawns a BossMonster3D immediately (used by tests & scripted boss encounters).
+func spawn_boss_now(wave_override: int = -1, level_override: int = -1) -> BossMonster3D:
+	if boss_scene == null:
+		return null
+	var chosen := _pick_spawn_positions(1)
+	var at: Vector3
+	if not chosen.is_empty():
+		at = chosen[0]
+	else:
+		var player := _find_player()
+		at = (player.global_position + Vector3(0.0, 0.0, -6.5)) if player else Vector3(0.0, 0.05, -6.0)
+	var w := wave_override if wave_override > 0 else current_wave
+	var lvl := level_override if level_override > 0 else _get_player_level()
+	return _materialize_boss(at, w, lvl)
+
+
+func _materialize_boss(at: Vector3, wave: int, player_level: int) -> BossMonster3D:
+	if not is_inside_tree() or boss_scene == null:
+		return null
+	var boss := boss_scene.instantiate() as BossMonster3D
+	if boss == null:
+		return null
+
+	var parent := actors_root if is_instance_valid(actors_root) else get_parent()
+	parent.add_child(boss)
+	boss.global_position = at
+
+	var player := _find_player()
+	if player:
+		var to_player := player.global_position - at
+		to_player.y = 0.0
+		if to_player.length_squared() > 0.001:
+			boss.facing_dir = to_player.normalized()
+			boss.model_pivot.rotation.y = atan2(boss.facing_dir.x, boss.facing_dir.z)
+
+	boss.assign_identity(_bosses_spawned_count)
+	_bosses_spawned_count += 1
+
+	var wave_steps := float(maxi(wave - 1, 0))
+	var level_steps := float(maxi(player_level - 1, 0))
+	var dmg_scale := (1.0 + wave_steps * wave_damage_scale_per_wave) * (1.0 + level_steps * player_level_damage_scale)
+	var boss_hp := CombatScaling.get_boss_max_health(65.0, wave, player_level)
+
+	boss.attack_damage = roundf(boss.attack_damage * dmg_scale * 10.0) / 10.0
+	boss.xp_reward = roundf(boss.xp_reward * (1.0 + wave_steps * 0.35))
+	if boss.health:
+		boss.health.max_health = boss_hp
+		boss.health.reset()
+	if is_instance_valid(boss.world_health_bar):
+		boss.world_health_bar.configure(boss.health, boss.boss_name)
+
+	var target_scale := Vector3.ONE * boss.boss_scale
+	if boss.model_pivot:
+		boss.model_pivot.scale = Vector3(target_scale.x * 0.25, 0.08, target_scale.z * 0.25)
+		var tween := boss.create_tween()
+		tween.tween_property(boss.model_pivot, ^"scale", target_scale, 0.42) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	boss.died.connect(_on_enemy_died)
+	boss.boss_died.connect(_on_boss_died)
+	active_enemies.append(boss)
+	active_bosses.append(boss)
+	enemy_spawned.emit(boss)
+	boss_spawned.emit(boss)
+	return boss
+
+
+func _on_boss_died(boss: BossMonster3D) -> void:
+	active_bosses.erase(boss)
+	boss_defeated.emit(boss)
 
 
 func get_walkable_point_count() -> int:
@@ -158,26 +276,37 @@ func _materialize_enemy(at: Vector3, variant: Dictionary) -> void:
 
 
 func _roll_variant() -> Dictionary:
-	var roll := randf()
-	# Wave 1 introduces Shamblers & occasional Runners; Wave 2+ unlocks Brutes.
-	if current_wave >= 2 and roll < 0.22:
+	# Per-wave Marble Bag (draw without replacement) eliminates unfair all-Brute spikes
+	# while preserving unpredictable spawn order.
+	if _bag_wave != current_wave or _variant_bag.is_empty():
+		_bag_wave = current_wave
+		if current_wave >= 2:
+			_variant_bag.set_entries({&"shambler": 4, &"runner": 3, &"brute": 2})
+		else:
+			_variant_bag.set_entries({&"shambler": 5, &"runner": 3})
+		_variant_bag.refill(wave_rng)
+
+	var kind: StringName = _variant_bag.draw(wave_rng)
+	if kind == &"brute":
 		return {
 			"name": "Brute",
 			"scale": 1.24,
 			"hp_mult": 1.65,
 			"speed_mult": 0.85,
 			"damage_mult": 1.35,
+			"xp_mult": 1.5,
 			"tint": Color(0.88, 0.56, 0.52, 1.0),
 			"portal_color": Color(3.0, 0.75, 0.55, 1.0),
 			"portal_radius": 1.15,
 		}
-	if roll < 0.48:
+	if kind == &"runner":
 		return {
 			"name": "Runner",
 			"scale": 0.9,
 			"hp_mult": 0.75,
 			"speed_mult": 1.35,
 			"damage_mult": 0.9,
+			"xp_mult": 0.9,
 			"tint": Color(0.55, 0.92, 0.85, 1.0),
 			"portal_color": Color(0.55, 2.5, 2.8, 1.0),
 			"portal_radius": 0.82,
@@ -188,6 +317,7 @@ func _roll_variant() -> Dictionary:
 		"hp_mult": 1.0,
 		"speed_mult": 1.0,
 		"damage_mult": 1.0,
+		"xp_mult": 1.0,
 		"tint": Color(0.68, 0.88, 0.62, 1.0),
 		"portal_color": Color(0.75, 2.6, 0.85, 1.0),
 		"portal_radius": 0.95,
@@ -198,16 +328,28 @@ func _apply_variant(enemy: Node3D, variant: Dictionary) -> void:
 	if not (enemy is Zombie3D):
 		return
 	var z := enemy as Zombie3D
-	var wave_hp_scale := 1.0 + (current_wave - 1) * 0.15
+	var wave_steps := float(maxi(current_wave - 1, 0))
+	var level_steps := float(maxi(_get_player_level() - 1, 0))
+	var hp_scale := CombatScaling.get_enemy_hp_multiplier(current_wave, _get_player_level())
+	var dmg_scale := (1.0 + wave_steps * wave_damage_scale_per_wave) * (1.0 + level_steps * player_level_damage_scale)
+	var wave_xp_scale := 1.0 + wave_steps * wave_xp_scale_per_wave
 	z.walk_speed *= float(variant["speed_mult"])
 	z.chase_speed *= float(variant["speed_mult"])
-	z.attack_damage *= float(variant["damage_mult"])
+	z.attack_damage = roundf(z.attack_damage * float(variant["damage_mult"]) * dmg_scale * 10.0) / 10.0
+	z.xp_reward = roundf(z.xp_reward * float(variant.get("xp_mult", 1.0)) * wave_xp_scale)
 	z.aggro_range = maxf(z.aggro_range, 16.0)
 	z.tint_color = variant["tint"]
 	z._apply_tint()
 	if z.health:
-		z.health.max_health = roundf(z.health.max_health * float(variant["hp_mult"]) * wave_hp_scale)
+		z.health.max_health = roundf(z.health.max_health * float(variant["hp_mult"]) * hp_scale)
 		z.health.reset()
+
+
+func _get_player_level() -> int:
+	var player := _find_player() as Player3D
+	if player != null and player.experience != null:
+		return maxi(player.experience.level, 1)
+	return 1
 
 
 func _on_enemy_died(_enemy: Node) -> void:
@@ -326,3 +468,6 @@ func _prune_dead_refs() -> void:
 	for i in range(active_enemies.size() - 1, -1, -1):
 		if not is_instance_valid(active_enemies[i]):
 			active_enemies.remove_at(i)
+	for i in range(active_bosses.size() - 1, -1, -1):
+		if not is_instance_valid(active_bosses[i]):
+			active_bosses.remove_at(i)

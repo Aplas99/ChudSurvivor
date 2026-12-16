@@ -7,7 +7,6 @@
 [ext_resource type="Resource" path="res://data/audio/cues/combat/sword_swing_heavy.tres" id="5_c3"]
 [ext_resource type="Resource" path="res://data/audio/cues/combat/sword_dash.tres" id="6_c4"]
 [ext_resource type="Resource" path="res://data/audio/cues/combat/dodge_whoosh.tres" id="7_c5"]
-[ext_resource type="Resource" path="res://data/audio/cues/combat/footstep.tres" id="8_c6"]
 [ext_resource type="Resource" path="res://data/audio/cues/impact/hit_melee.tres" id="9_c7"]
 [ext_resource type="Resource" path="res://data/audio/cues/impact/hit_heavy.tres" id="10_c8"]
 [ext_resource type="Resource" path="res://data/audio/cues/impact/hit_crit.tres" id="11_c9"]
@@ -44,4 +43,4 @@
 
 [resource]
 script = ExtResource("1_lib")
-cues = Array[ExtResource("2_cue")]([ExtResource("3_c1"), ExtResource("4_c2"), ExtResource("5_c3"), ExtResource("6_c4"), ExtResource("7_c5"), ExtResource("8_c6"), ExtResource("9_c7"), ExtResource("10_c8"), ExtResource("11_c9"), ExtResource("12_c10"), ExtResource("13_c11"), ExtResource("14_c12"), ExtResource("15_c13"), ExtResource("16_c14"), ExtResource("17_c15"), ExtResource("18_c16"), ExtResource("19_c17"), ExtResource("20_c18"), ExtResource("21_c19"), ExtResource("22_c20"), ExtResource("23_c21"), ExtResource("24_c22"), ExtResource("25_c23"), ExtResource("26_c24"), ExtResource("27_c25"), ExtResource("28_c26"), ExtResource("29_c27"), ExtResource("30_c28"), ExtResource("32_c30"), ExtResource("33_c31"), ExtResource("34_c32"), ExtResource("35_c33"), ExtResource("36_c34"), ExtResource("37_c35"), ExtResource("38_c36"), ExtResource("39_c37"), ExtResource("40_c38"), ExtResource("41_c39"), ExtResource("42_c40")])
+cues = Array[ExtResource("2_cue")]([ExtResource("3_c1"), ExtResource("4_c2"), ExtResource("5_c3"), ExtResource("6_c4"), ExtResource("7_c5"), ExtResource("9_c7"), ExtResource("10_c8"), ExtResource("11_c9"), ExtResource("12_c10"), ExtResource("13_c11"), ExtResource("14_c12"), ExtResource("15_c13"), ExtResource("16_c14"), ExtResource("17_c15"), ExtResource("18_c16"), ExtResource("19_c17"), ExtResource("20_c18"), ExtResource("21_c19"), ExtResource("22_c20"), ExtResource("23_c21"), ExtResource("24_c22"), ExtResource("25_c23"), ExtResource("26_c24"), ExtResource("27_c25"), ExtResource("28_c26"), ExtResource("29_c27"), ExtResource("30_c28"), ExtResource("32_c30"), ExtResource("33_c31"), ExtResource("34_c32"), ExtResource("35_c33"), ExtResource("36_c34"), ExtResource("37_c35"), ExtResource("38_c36"), ExtResource("39_c37"), ExtResource("40_c38"), ExtResource("41_c39"), ExtResource("42_c40")])

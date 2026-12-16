@@ -73,7 +73,7 @@ func _test_library_and_cues() -> void:
 
 	var required: Array[StringName] = [
 		&"sword_swing_light", &"sword_swing_medium", &"sword_swing_heavy",
-		&"sword_dash", &"dodge_whoosh", &"footstep",
+		&"sword_dash", &"dodge_whoosh",
 		&"hit_melee", &"hit_heavy", &"hit_crit",
 		&"player_hurt", &"player_death",
 		&"block_raise", &"block_hit", &"parry_perfect",

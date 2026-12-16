@@ -23,9 +23,15 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 HitFeedback="*res://autoloads/hit_feedback.gd"
 Audio="*res://autoloads/audio_manager.gd"
+Display="*res://autoloads/display_manager.gd"
 
 [display]
 
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=3
+window/size/resizable=true
+window/dpi/allow_hidpi=true
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

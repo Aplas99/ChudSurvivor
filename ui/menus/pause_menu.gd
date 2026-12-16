@@ -14,6 +14,9 @@ var _backdrop: ColorRect
 var _resume_button: Button
 var _volume_sliders: Dictionary[String, HSlider] = {}
 var _volume_value_labels: Dictionary[String, Label] = {}
+var _display_mode_btn: Button
+var _ui_scale_slider: HSlider
+var _ui_scale_label: Label
 var _saved_time_scale: float = 1.0
 var _saved_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 
@@ -55,6 +58,7 @@ func set_paused(paused: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().paused = true
 		_sync_volume_sliders()
+		_sync_display_controls()
 		_backdrop.visible = true
 		AudioManager.play_ui_sfx(self, &"ui_pause_open")
 		if _resume_button:
@@ -153,6 +157,7 @@ func _build_ui() -> void:
 	vbox.add_child(_make_button("Quit Game", _on_quit_pressed))
 
 	_build_audio_controls(vbox)
+	_build_display_controls(vbox)
 
 
 func _build_audio_controls(parent: VBoxContainer) -> void:
@@ -229,6 +234,79 @@ func _sync_volume_sliders() -> void:
 		var lbl := _volume_value_labels.get(bus_name, null) as Label
 		if is_instance_valid(lbl):
 			lbl.text = "%d%%" % roundi(pct)
+
+
+func _build_display_controls(parent: VBoxContainer) -> void:
+	parent.add_child(HSeparator.new())
+
+	var header := Label.new()
+	header.text = "DISPLAY   [F11 / Alt+Enter]"
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	header.add_theme_font_size_override(&"font_size", 13)
+	header.add_theme_color_override(&"font_color", Color(0.92, 0.80, 0.56, 0.92))
+	parent.add_child(header)
+
+	_display_mode_btn = _make_button("Mode: Borderless Fullscreen", func() -> void:
+		var dm := DisplayManager.get_service(self)
+		if dm:
+			dm.cycle_mode()
+			_sync_display_controls()
+	)
+	_display_mode_btn.custom_minimum_size = Vector2(0, 34)
+	_display_mode_btn.add_theme_font_size_override(&"font_size", 14)
+	parent.add_child(_display_mode_btn)
+
+	var scale_row := HBoxContainer.new()
+	scale_row.add_theme_constant_override(&"separation", 10)
+	parent.add_child(scale_row)
+
+	var name_lbl := Label.new()
+	name_lbl.text = "UI Scale"
+	name_lbl.custom_minimum_size = Vector2(58, 0)
+	name_lbl.add_theme_font_size_override(&"font_size", 14)
+	name_lbl.add_theme_color_override(&"font_color", Color(0.90, 0.86, 0.78))
+	scale_row.add_child(name_lbl)
+
+	_ui_scale_slider = HSlider.new()
+	_ui_scale_slider.min_value = 75.0
+	_ui_scale_slider.max_value = 135.0
+	_ui_scale_slider.step = 5.0
+	_ui_scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ui_scale_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	scale_row.add_child(_ui_scale_slider)
+
+	_ui_scale_label = Label.new()
+	_ui_scale_label.custom_minimum_size = Vector2(42, 0)
+	_ui_scale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ui_scale_label.add_theme_font_size_override(&"font_size", 13)
+	_ui_scale_label.add_theme_color_override(&"font_color", Color(0.84, 0.78, 0.68))
+	scale_row.add_child(_ui_scale_label)
+
+	_ui_scale_slider.value_changed.connect(func(val: float) -> void:
+		_ui_scale_label.text = "%d%%" % roundi(val)
+		var dm := DisplayManager.get_service(self)
+		if dm:
+			dm.set_ui_scale(val / 100.0, false)
+	)
+	_ui_scale_slider.drag_ended.connect(func(_changed: bool) -> void:
+		var dm := DisplayManager.get_service(self)
+		if dm:
+			dm.save_settings()
+	)
+
+	_sync_display_controls()
+
+
+func _sync_display_controls() -> void:
+	var dm := DisplayManager.get_service(self)
+	if is_instance_valid(_display_mode_btn):
+		var mode_txt := dm.get_mode_name() if dm else "Borderless Fullscreen"
+		_display_mode_btn.text = "Mode: %s" % mode_txt
+	var pct := roundf((dm.ui_scale if dm else 1.0) * 100.0)
+	if is_instance_valid(_ui_scale_slider):
+		_ui_scale_slider.set_value_no_signal(pct)
+	if is_instance_valid(_ui_scale_label):
+		_ui_scale_label.text = "%d%%" % roundi(pct)
 
 
 func _make_button(label_text: String, callback: Callable) -> Button:

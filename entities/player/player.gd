@@ -99,7 +99,6 @@ var _sword_dash_cd: float = 0.0
 
 var _dodge_elapsed: float = 0.0
 var _dodge_cd: float = 0.0
-var _footstep_timer: float = 0.0
 var _block_holding_pose: bool = false
 var _forced_block: bool = false
 var _hurt_timer: float = 0.0
@@ -268,14 +267,7 @@ func _tick_locomotion(dt: float) -> void:
 		var target_yaw := atan2(move_dir.x, move_dir.z)
 		model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, target_yaw, 1.0 - exp(-turn_speed * dt))
 		_play_anim(&"run")
-		if is_on_floor():
-			var step_interval := clampf(0.34 * (move_speed / maxf(eff_speed, 1.0)), 0.19, 0.40)
-			_footstep_timer -= dt
-			if _footstep_timer <= 0.0:
-				_footstep_timer = step_interval
-				AudioManager.play_sfx(self, &"footstep")
 	else:
-		_footstep_timer = 0.08
 		velocity.x = move_toward(velocity.x, 0.0, acceleration * dt)
 		velocity.z = move_toward(velocity.z, 0.0, acceleration * dt)
 		_play_anim(&"idle")

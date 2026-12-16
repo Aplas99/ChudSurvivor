@@ -22,14 +22,22 @@ var red_effects: Dictionary[StringName, int] = {}
 var trigger_effects: Dictionary[StringName, int] = {}
 ## Active passive ability levels unlocked/upgraded by cards.
 var passive_levels: Dictionary[StringName, int] = {}
-## Active weapon infusion element (empty = default weapon element).
+## Unlocked Combo 3 finisher stacks keyed by finisher ID (e.g. &"lightning_strike", &"frost_nova", &"flame_slam", &"venom_rend").
+var unlocked_finishers: Dictionary[StringName, int] = {}
+## Unlocked attack elements granted by Legendary elemental cards (e.g. &"lightning", &"fire", &"frost", &"poison").
+var unlocked_elements: Dictionary[StringName, bool] = {}
+## Active weapon infusion element (empty = baseline Physical).
 var weapon_infusion: StringName = &""
+## Active swappable Combo 3 Finisher ID (derived automatically from weapon_infusion,
+## or explicit finisher_grant_id fallback). Empty = baseline heavy Physical cleave.
+var combo_finisher_id: StringName = &""
 
 # Base values captured on _ready() before any card modifiers apply.
 var _base_max_health: float = 100.0
 var _base_armor: float = 0.0
+var _base_hp_regen_percent: float = 0.0
 var _base_max_mana: float = 50.0
-var _base_mana_regen: float = 2.0
+var _base_mana_regen: float = 1.3
 var _base_move_speed: float = 5.5
 var _base_captured: bool = false
 
@@ -46,13 +54,18 @@ var bonus_armor: float = 0.0
 var damage_reduction_multiplier: float = 1.0
 var bonus_max_health: float = 0.0
 var max_health_multiplier: float = 1.0
+var hp_regen_percent: float = 0.0
 
 var bonus_max_mana: float = 0.0
 var bonus_mana_regen: float = 0.0
+var mana_regen_multiplier: float = 1.0
 var move_speed_multiplier: float = 1.0
 var xp_gain_multiplier: float = 1.0
 
-# Uncapped multi-hit, spread, passive, and Bullet Time scaling stats.
+# Uncapped multi-hit, spread, passive, Bullet Time, and exponential power scaling stats.
+var level_power_multiplier: float = 1.0
+var card_more_damage_multiplier: float = 1.0
+var exponential_damage_multiplier: float = 1.0
 var bonus_projectiles: int = 0
 var bonus_lightning_bounces: int = 0
 var dot_spread_radius: float = 0.0
@@ -81,7 +94,22 @@ var _crit_prd: PityRoll = PityRoll.new()
 
 func _ready() -> void:
 	_capture_base_stats()
+	if experience:
+		if not experience.leveled_up.is_connected(_on_level_changed):
+			experience.leveled_up.connect(_on_level_changed)
+		if not experience.xp_changed.is_connected(_on_xp_changed):
+			experience.xp_changed.connect(_on_xp_changed)
 	recalculate_stats(false)
+
+
+func _on_level_changed(_new_level: int) -> void:
+	recalculate_stats(false)
+
+
+func _on_xp_changed(_cur: float, _next: float, _lvl: int) -> void:
+	var expected := CombatScaling.get_player_power_multiplier(experience.level if experience else 1)
+	if not is_equal_approx(expected, level_power_multiplier):
+		recalculate_stats(false)
 
 
 func add_card(card: CardData) -> void:
@@ -97,6 +125,14 @@ func add_card(card: CardData) -> void:
 		trigger_effects[card.trigger_effect_id] = int(trigger_effects.get(card.trigger_effect_id, 0)) + 1
 	if not card.passive_grant_id.is_empty():
 		passive_levels[card.passive_grant_id] = int(passive_levels.get(card.passive_grant_id, 0)) + 1
+	if not card.infusion_element.is_empty():
+		unlocked_elements[card.infusion_element] = true
+		var derived_fin := ComboFinisherRegistry.get_finisher_for_element(card.infusion_element)
+		if not derived_fin.is_empty():
+			unlocked_finishers[derived_fin] = int(unlocked_finishers.get(derived_fin, 0)) + 1
+	if not card.finisher_grant_id.is_empty():
+		unlocked_finishers[card.finisher_grant_id] = int(unlocked_finishers.get(card.finisher_grant_id, 0)) + 1
+		combo_finisher_id = card.finisher_grant_id
 
 	recalculate_stats(true)
 	card_added.emit(card, next_stacks)
@@ -128,6 +164,26 @@ func has_passive(passive_id: StringName) -> bool:
 	return int(passive_levels.get(passive_id, 0)) > 0
 
 
+func has_element(element: StringName) -> bool:
+	return unlocked_elements.has(element)
+
+
+func get_effective_combo_finisher_id() -> StringName:
+	if not weapon_infusion.is_empty():
+		var derived := ComboFinisherRegistry.get_finisher_for_element(weapon_infusion)
+		if not derived.is_empty():
+			return derived
+	return combo_finisher_id
+
+
+func has_combo3_finisher(finisher_id: StringName) -> bool:
+	return int(unlocked_finishers.get(finisher_id, 0)) > 0
+
+
+func get_combo3_finisher_stacks(finisher_id: StringName) -> int:
+	return int(unlocked_finishers.get(finisher_id, 0))
+
+
 func record_reaction(kind: StringName, damage: float) -> void:
 	reaction_damage_total += maxf(damage, 0.0)
 	if kind == &"shatter":
@@ -151,12 +207,16 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 	damage_reduction_multiplier = 1.0
 	bonus_max_health = 0.0
 	max_health_multiplier = 1.0
+	hp_regen_percent = 0.0
 
 	bonus_max_mana = 0.0
 	bonus_mana_regen = 0.0
+	mana_regen_multiplier = 1.0
 	move_speed_multiplier = 1.0
 	xp_gain_multiplier = 1.0
 
+	level_power_multiplier = CombatScaling.get_player_power_multiplier(experience.level if experience else 1)
+	card_more_damage_multiplier = 1.0
 	bonus_projectiles = 0
 	bonus_lightning_bounces = 0
 	dot_spread_radius = 0.0
@@ -166,6 +226,8 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 	passive_power_multiplier = 1.0
 	passive_radius_flat = 0.0
 	weapon_infusion = &""
+	combo_finisher_id = &""
+	unlocked_elements.clear()
 
 	force_zero_armor = false
 	zero_dodge_cooldown = false
@@ -189,12 +251,16 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 		if card.damage_reduction_percent > 0.0:
 			damage_reduction_multiplier *= maxf(1.0 - card.damage_reduction_percent, 0.0)
 		bonus_max_health += card.max_health_flat
+		hp_regen_percent += card.hp_regen_percent
 
 		bonus_max_mana += card.max_mana_flat
 		bonus_mana_regen += card.mana_regen_flat
+		mana_regen_multiplier += card.mana_regen_percent
 		move_speed_multiplier += card.move_speed_percent
 		xp_gain_multiplier += card.xp_gain_percent
 
+		if card.damage_more_multiplier > 0.0:
+			card_more_damage_multiplier *= card.damage_more_multiplier
 		bonus_projectiles += card.bonus_projectiles
 		bonus_lightning_bounces += card.bonus_lightning_bounces
 		dot_spread_radius += card.dot_spread_radius
@@ -205,9 +271,17 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 		passive_radius_flat += card.passive_radius_flat
 		if not card.infusion_element.is_empty():
 			weapon_infusion = card.infusion_element
+			unlocked_elements[card.infusion_element] = true
+			var elem_fin := ComboFinisherRegistry.get_finisher_for_element(card.infusion_element)
+			if not elem_fin.is_empty():
+				combo_finisher_id = elem_fin
+		if not card.finisher_grant_id.is_empty():
+			combo_finisher_id = card.finisher_grant_id
 
 	# Apply Red-card rule-breaking overrides last.
 	RedCardEffects.modify_final_stats(self)
+
+	exponential_damage_multiplier = maxf(level_power_multiplier * card_more_damage_multiplier, 0.1)
 
 	# Keep only non-negative/lower safety floors — no upper stat caps.
 	melee_damage_multiplier = maxf(melee_damage_multiplier, 0.1)
@@ -216,6 +290,8 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 	crit_damage_multiplier = maxf(crit_damage_multiplier, 1.0)
 	knockback_multiplier = maxf(knockback_multiplier, 0.1)
 	lifesteal_percent = maxf(lifesteal_percent, 0.0)
+	hp_regen_percent = maxf(hp_regen_percent, 0.0)
+	mana_regen_multiplier = maxf(mana_regen_multiplier, 0.1)
 	move_speed_multiplier = maxf(move_speed_multiplier, 0.1)
 	xp_gain_multiplier = maxf(xp_gain_multiplier, 0.1)
 	bonus_projectiles = maxi(bonus_projectiles, 0)
@@ -231,12 +307,13 @@ func recalculate_stats(heal_hp_gain: bool = true) -> void:
 	stats_updated.emit()
 
 
-## Computes melee hit damage including flat bonus, % bonus, and uncapped crit tiers.
+## Computes melee hit damage including flat bonus, additive % bonus,
+## exponential power/MORE multipliers, and exponentially compounding over-crit tiers.
 ## Crit chance above 100% guarantees crits and rolls for multi-tier over-crits
 ## using flat-increment PRD smoothing on the fractional remainder.
 ## Returns {"damage": float, "is_crit": bool, "crit_tiers": int}.
 func roll_melee_hit(base_damage: float, attack_multiplier: float = 1.0, rng: RandomNumberGenerator = null) -> Dictionary:
-	var dmg := (base_damage + melee_damage_flat) * attack_multiplier * melee_damage_multiplier
+	var dmg := (base_damage + melee_damage_flat) * attack_multiplier * melee_damage_multiplier * exponential_damage_multiplier
 	var crit_tiers := 0
 	if crit_chance > 0.0:
 		crit_tiers = int(floor(crit_chance))
@@ -244,8 +321,7 @@ func roll_melee_hit(base_damage: float, attack_multiplier: float = 1.0, rng: Ran
 		if remainder > 0.0 and _crit_prd.roll_prd(remainder, rng):
 			crit_tiers += 1
 	if crit_tiers > 0:
-		var bonus_per_tier := maxf(crit_damage_multiplier - 1.0, 0.0)
-		dmg *= 1.0 + bonus_per_tier * float(crit_tiers)
+		dmg *= pow(maxf(crit_damage_multiplier, 1.0), float(crit_tiers))
 	return {
 		"damage": maxf(dmg, 1.0),
 		"is_crit": crit_tiers > 0,
@@ -253,8 +329,12 @@ func roll_melee_hit(base_damage: float, attack_multiplier: float = 1.0, rng: Ran
 	}
 
 
-func get_effective_melee_damage(base_damage: float = 18.0) -> float:
-	return maxf((base_damage + melee_damage_flat) * melee_damage_multiplier, 1.0)
+func get_effective_melee_damage(base_damage: float = 12.0) -> float:
+	return maxf((base_damage + melee_damage_flat) * melee_damage_multiplier * exponential_damage_multiplier, 1.0)
+
+
+func get_effective_passive_power() -> float:
+	return maxf(passive_power_multiplier * exponential_damage_multiplier, 0.1)
 
 
 func get_multiplicative_dr_percent() -> float:
@@ -302,6 +382,8 @@ func import_cards(cards: Array[CardData]) -> void:
 	red_effects.clear()
 	trigger_effects.clear()
 	passive_levels.clear()
+	unlocked_finishers.clear()
+	unlocked_elements.clear()
 	for card in cards:
 		if card == null:
 			continue
@@ -314,6 +396,14 @@ func import_cards(cards: Array[CardData]) -> void:
 			trigger_effects[card.trigger_effect_id] = int(trigger_effects.get(card.trigger_effect_id, 0)) + 1
 		if not card.passive_grant_id.is_empty():
 			passive_levels[card.passive_grant_id] = int(passive_levels.get(card.passive_grant_id, 0)) + 1
+		if not card.infusion_element.is_empty():
+			unlocked_elements[card.infusion_element] = true
+			var derived_fin := ComboFinisherRegistry.get_finisher_for_element(card.infusion_element)
+			if not derived_fin.is_empty():
+				unlocked_finishers[derived_fin] = int(unlocked_finishers.get(derived_fin, 0)) + 1
+		if not card.finisher_grant_id.is_empty():
+			unlocked_finishers[card.finisher_grant_id] = int(unlocked_finishers.get(card.finisher_grant_id, 0)) + 1
+			combo_finisher_id = card.finisher_grant_id
 	recalculate_stats(false)
 
 
@@ -323,6 +413,7 @@ func _capture_base_stats() -> void:
 	if health:
 		_base_max_health = health.max_health
 		_base_armor = health.armor
+		_base_hp_regen_percent = health.hp_regen_percent
 	if mana:
 		_base_max_mana = mana.max_mana
 		_base_mana_regen = mana.regen_per_second
@@ -337,11 +428,12 @@ func _push_to_components(heal_hp_gain: bool) -> void:
 		health.set_max_health(target_max_hp, heal_hp_gain)
 		health.armor = 0.0 if force_zero_armor else (_base_armor + bonus_armor)
 		health.damage_reduction_multiplier = damage_reduction_multiplier
+		health.hp_regen_percent = maxf(_base_hp_regen_percent + hp_regen_percent, 0.0)
 
 	if mana:
 		var old_max := mana.max_mana
 		mana.max_mana = maxf(_base_max_mana + bonus_max_mana, 1.0)
-		mana.regen_per_second = maxf(_base_mana_regen + bonus_mana_regen, 0.0)
+		mana.regen_per_second = maxf((_base_mana_regen + bonus_mana_regen) * mana_regen_multiplier, 0.0)
 		if mana.max_mana > old_max:
 			mana.restore(mana.max_mana - old_max)
 		else:

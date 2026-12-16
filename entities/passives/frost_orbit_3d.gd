@@ -102,7 +102,7 @@ func _get_radius() -> float:
 
 
 func _get_damage() -> float:
-	var pwr := player.cards.passive_power_multiplier if (player and player.cards) else 1.0
+	var pwr := player.cards.get_effective_passive_power() if (player and player.cards) else 1.0
 	return (BASE_DAMAGE + float(level - 1) * 3.5) * pwr
 
 

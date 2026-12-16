@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"stormcaller"
+title = "Stormcaller"
+rarity = 1
+flavor_text = "Raise the blade. Amplify the tempest."
+attack_speed_percent = 0.12
+bonus_lightning_bounces = 2
+passive_power_percent = 0.2
+required_element = &"lightning"
+trigger_effect_summary = "Supercharges all Lightning attacks & chains with extra arcs and strike power."

@@ -241,6 +241,7 @@ func _open_next_draft() -> void:
 	var lvl: int = _pending_levels.pop_front()
 	var owned := _loadout.card_stacks if _loadout else {}
 	var owned_passives := _loadout.passive_levels if _loadout else {}
+	var owned_elements := _loadout.unlocked_elements if _loadout else {}
 	var max_slots := _player.passives.max_slots if (_player and _player.passives) else 2
 	var guarantee_passive := (lvl == 2 and owned_passives.is_empty())
 	_current_offer = card_pool.roll_draft(
@@ -249,7 +250,8 @@ func _open_next_draft() -> void:
 		allow_red_cards,
 		owned_passives,
 		max_slots,
-		guarantee_passive
+		guarantee_passive,
+		owned_elements
 	)
 	if _current_offer.is_empty():
 		if not _pending_levels.is_empty():

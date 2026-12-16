@@ -19,7 +19,7 @@ signal died(enemy: Zombie3D)
 
 @export_group("Attack")
 @export var attack_reach: float = 1.65
-@export var attack_damage: float = 12.0
+@export var attack_damage: float = 13.0
 @export var attack_knockback: Vector3 = Vector3(0.0, 1.0, 4.5)
 @export var attack_speed: float = 1.0
 @export var attack_hit_start: float = 0.48
@@ -36,7 +36,7 @@ signal died(enemy: Zombie3D)
 @export_range(0.0, 2.0) var knockback_scale: float = 1.0
 @export var corpse_time: float = 0.6
 @export var corpse_fade_time: float = 0.4
-@export var xp_reward: float = 35.0
+@export var xp_reward: float = 24.0
 @export var drop_xp_pickups: bool = true
 @export var xp_pickup_style: XpPickup3D.PickupStyle = XpPickup3D.PickupStyle.GOLD_GEM
 

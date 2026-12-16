@@ -76,6 +76,9 @@ var is_invulnerable: bool = false:
 
 var state: State = State.LOCOMOTION
 var last_hit: HitboxComponent
+## Set by CardTriggerDispatcher.on_perfect_dodge when the player owns the
+## Perfect-Dodge Instant Finisher card; next attack skips straight to Combo 3.
+var next_attack_is_finisher: bool = false
 
 var _current_attack: AttackData
 var _attack_frame: float = 0.0
@@ -280,8 +283,21 @@ func _enter_attack() -> void:
 		facing_dir = move_dir
 		model_pivot.rotation.y = atan2(facing_dir.x, facing_dir.z)
 
-	_current_attack = weapon.combo_attacks[_combo_index]
-	_combo_index = (_combo_index + 1) % weapon.combo_attacks.size()
+	var attack_idx := _combo_index
+	var finisher_idx := weapon.combo_attacks.size() - 1
+	if next_attack_is_finisher and finisher_idx >= 0:
+		next_attack_is_finisher = false
+		attack_idx = finisher_idx
+
+	var base_atk := weapon.combo_attacks[attack_idx]
+	var active_finisher := cards.get_effective_combo_finisher_id() if cards != null else &""
+	if attack_idx == finisher_idx and not active_finisher.is_empty():
+		_current_attack = ComboFinisherRegistry.build_override_attack(base_atk, active_finisher)
+	elif cards != null and not cards.weapon_infusion.is_empty():
+		_current_attack = ComboFinisherRegistry.build_infused_attack(base_atk, cards.weapon_infusion)
+	else:
+		_current_attack = base_atk
+	_combo_index = (attack_idx + 1) % weapon.combo_attacks.size()
 	_impact_camera_punched = false
 	_attack_pace_mult = _current_attack.get_animation_pace_multiplier(0.0)
 	_play_attack_anim(_current_attack)
@@ -395,7 +411,10 @@ func _try_start_sword_dash() -> void:
 
 	_exit_current_state()
 	state = State.SWORD_DASH
-	_current_attack = sword_dash
+	if cards != null and not cards.weapon_infusion.is_empty():
+		_current_attack = ComboFinisherRegistry.build_infused_attack(sword_dash, cards.weapon_infusion)
+	else:
+		_current_attack = sword_dash
 	_attack_frame = 0.0
 	_hitbox_activated_this_attack = false
 	_slash_spawned = false
@@ -488,7 +507,8 @@ func _end_sword_dash() -> void:
 func _try_start_dodge() -> void:
 	if _dodge_cd > 0.0 or state == State.DODGE or state == State.HURT or state == State.DEATH:
 		return
-	var can_cancel_any := cards != null and cards.dodge_cancels_any_frame
+	var can_cancel_any := (cards != null and cards.dodge_cancels_any_frame) \
+		or (_current_attack != null and _current_attack.dodge_cancel_any_frame)
 	if not can_cancel_any and state == State.ATTACK and _current_attack and _attack_frame < _current_attack.get_cancel_frame():
 		return
 
@@ -559,7 +579,11 @@ func _exit_current_state() -> void:
 	_attack_pace_mult = 1.0
 	_sync_animation_speed_scale()
 	_set_camera_action_zoom(0.0)
-	if state == State.BLOCK:
+	if state == State.ATTACK:
+		_current_attack = null
+		_combo_queued = false
+		_since_attack_ended = 0.0
+	elif state == State.BLOCK:
 		defense.end_block()
 	elif state == State.DODGE:
 		is_invulnerable = false
@@ -601,6 +625,12 @@ func _enable_attack_hitbox(atk: AttackData) -> void:
 	if atk.vfx:
 		hitbox.hit_spark_tint = atk.vfx.hit_spark_tint
 		hitbox.suppress_default_hit_spark = atk.vfx.suppress_default_hit_spark
+	elif cards != null and not cards.weapon_infusion.is_empty():
+		hitbox.hit_spark_tint = ComboFinisherRegistry.get_element_spark_tint(cards.weapon_infusion)
+		hitbox.suppress_default_hit_spark = false
+	else:
+		hitbox.hit_spark_tint = Color(0.0, 0.0, 0.0, 0.0)
+		hitbox.suppress_default_hit_spark = false
 
 	var elem := atk.element
 	if cards and not cards.weapon_infusion.is_empty():
@@ -678,6 +708,7 @@ func _on_damaged(amount: float, from_hitbox: HitboxComponent) -> void:
 
 func _on_died() -> void:
 	_exit_current_state()
+	next_attack_is_finisher = false
 	state = State.DEATH
 	_update_hurtbox()
 	_play_anim(&"death", 0.0, true)

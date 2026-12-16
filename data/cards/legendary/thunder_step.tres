@@ -10,5 +10,6 @@ rarity = 2
 flavor_text = "Dodge the hit. Let the sky answer back."
 bonus_lightning_bounces = 1
 perfect_dodge_window_bonus = 0.05
+required_element = &"lightning"
 trigger_effect_id = &"perfect_dodge_lightning"
 trigger_effect_summary = "ON PERFECT DODGE: Lightning strikes all nearby enemies (applies Shock & chains)."

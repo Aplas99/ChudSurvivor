@@ -26,6 +26,8 @@ enum AnimationFit {
 @export var recovery_frames: int = 15
 @export var chain_frame: int = -1
 @export var cancel_frame: int = -1
+## When true, Shift-Dodge can cancel this attack on any frame (windup, active, or recovery).
+@export var dodge_cancel_any_frame: bool = false
 @export var combo_input_start: int = 0
 @export var combo_input_end: int = -1
 

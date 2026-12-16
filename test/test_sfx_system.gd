@@ -81,7 +81,7 @@ func _test_library_and_cues() -> void:
 		&"electric_charge", &"electric_strike", &"electric_chain",
 		&"parry_shock_pulse", &"frost_hit", &"status_freeze", &"burn_pulse",
 		&"reaction_shatter", &"reaction_plasma",
-		&"enemy_attack", &"enemy_death", &"portal_open", &"wave_start",
+		&"enemy_attack", &"enemy_death", &"wave_start",
 		&"xp_pickup", &"level_up",
 		&"ui_hover", &"ui_click", &"ui_pause_open", &"ui_pause_close",
 		&"card_draft_open", &"card_pick_normal", &"card_pick_rare", &"card_pick_red",
@@ -220,7 +220,8 @@ func _test_live_gameplay_and_ui_hooks() -> void:
 		_assert(_played_cues.has(&"bullet_time_exit"), "Bullet Time stop should trigger bullet_time_exit")
 
 	# 4. XP pickup + level up + card draft + card pick
-	var pickup := XpPickup3D.spawn(level, level.player.global_position + Vector3(0.5, 0.5, 0.0), 120.0, level.player.global_position.y)
+	var xp_needed := level.player.experience.xp_to_next + 20.0 if level.player.experience else 220.0
+	var pickup := XpPickup3D.spawn(level, level.player.global_position + Vector3(0.5, 0.5, 0.0), xp_needed, level.player.global_position.y)
 	pickup._pop(level.player)
 	_assert(_played_cues.has(&"xp_pickup"), "XP pickup pop should trigger xp_pickup")
 	_assert(_played_cues.has(&"level_up"), "Level-up should trigger level_up")

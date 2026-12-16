@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"glacial_cleave"
+title = "Glacial Cleave"
+rarity = 1
+flavor_text = "Flash-freeze the whole frontline in one swing."
+melee_damage_percent = 0.15
+bonus_projectiles = 1
+passive_radius_flat = 0.8
+required_element = &"frost"
+trigger_effect_summary = "Amplifies Frost Nova reach and fires extra Shatter ice shards."

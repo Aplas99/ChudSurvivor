@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"cinder_slam"
+title = "Cinder Slam"
+rarity = 1
+flavor_text = "Drop the blade, spread the wildfire."
+melee_damage_percent = 0.15
+dot_spread_radius = 1.5
+dot_spread_targets = 1
+passive_power_percent = 0.2
+required_element = &"fire"
+trigger_effect_summary = "Supercharges Fire Burn power and widens Flame Slam ember spread."

@@ -36,14 +36,20 @@ enum Rarity {
 ## Multiplicative % damage reduction source (e.g. 0.15 = 15% less damage taken).
 @export var damage_reduction_percent: float = 0.0
 @export var max_health_flat: float = 0.0
+## Percentage of Max HP regenerated per second (e.g. 0.015 = +1.5% Max HP/s).
+@export var hp_regen_percent: float = 0.0
 
 @export_group("Utility")
 @export var max_mana_flat: float = 0.0
 @export var mana_regen_flat: float = 0.0
+## Percentage bonus to MP regeneration rate (e.g. 0.20 = +20% MP Regen).
+@export var mana_regen_percent: float = 0.0
 @export var move_speed_percent: float = 0.0
 @export var xp_gain_percent: float = 0.0
 
 @export_group("Build Scaling (Uncapped)")
+## Multiplicative total-damage multiplier (e.g. 1.75 = x1.75 MORE total damage, compounds across cards).
+@export var damage_more_multiplier: float = 1.0
 @export var bonus_projectiles: int = 0
 @export var bonus_lightning_bounces: int = 0
 @export var dot_spread_radius: float = 0.0
@@ -58,8 +64,17 @@ enum Rarity {
 @export var passive_grant_id: StringName = &""
 ## Optional prerequisite passive ID required before this card can be drafted.
 @export var required_passive_id: StringName = &""
-## Optional weapon infusion element (e.g. &"fire", &"frost", &"lightning").
+## Optional weapon infusion element unlocked by this card (e.g. &"lightning", &"fire", &"frost", &"poison").
+## Automatically imbues all attacks and derives the matching Combo 3 Finisher element.
 @export var infusion_element: StringName = &""
+## Optional prerequisite element required before this enhancement card can be drafted
+## (e.g. &"lightning" requires unlocking Mr. Electric first).
+@export var required_element: StringName = &""
+## Optional Combo 3 Finisher override unlocked/equipped by this card
+## (&"lightning_strike", &"frost_nova", &"flame_slam", &"venom_rend").
+@export var finisher_grant_id: StringName = &""
+## Alias for finisher_grant_id so cards authored with either property work seamlessly.
+@export var combo3_finisher_id: StringName = &""
 ## All-rarity triggered effect ID dispatched to CardTriggerDispatcher (e.g. &"perfect_dodge_lightning").
 @export var trigger_effect_id: StringName = &""
 @export_multiline var trigger_effect_summary: String = ""
@@ -143,9 +158,13 @@ func get_stat_lines() -> PackedStringArray:
 		lines.append("%d%% Less Damage Taken" % roundi(damage_reduction_percent * 100.0))
 	if not is_zero_approx(max_health_flat):
 		lines.append("%s%d Max HP" % [_sign_str(max_health_flat), roundi(max_health_flat)])
+	if not is_zero_approx(hp_regen_percent):
+		lines.append("%s%.1f%% Max HP/s Regen" % [_sign_str(hp_regen_percent), hp_regen_percent * 100.0])
 
 	if not is_zero_approx(max_mana_flat):
 		lines.append("%s%d Max MP" % [_sign_str(max_mana_flat), roundi(max_mana_flat)])
+	if not is_zero_approx(mana_regen_percent):
+		lines.append("%s%d%% MP Regen" % [_sign_str(mana_regen_percent), roundi(mana_regen_percent * 100.0)])
 	if not is_zero_approx(mana_regen_flat):
 		lines.append("%s%.1f MP/s Regen" % [_sign_str(mana_regen_flat), mana_regen_flat])
 	if not is_zero_approx(move_speed_percent):
@@ -153,6 +172,8 @@ func get_stat_lines() -> PackedStringArray:
 	if not is_zero_approx(xp_gain_percent):
 		lines.append("%s%d%% XP Gain" % [_sign_str(xp_gain_percent), roundi(xp_gain_percent * 100.0)])
 
+	if damage_more_multiplier > 1.001:
+		lines.append("x%.2f Total Damage (Multiplicative)" % damage_more_multiplier)
 	if bonus_projectiles != 0:
 		lines.append("%s%d Projectile%s" % [_sign_str(bonus_projectiles), bonus_projectiles, "s" if absi(bonus_projectiles) != 1 else ""])
 	if bonus_lightning_bounces != 0:
@@ -173,7 +194,13 @@ func get_stat_lines() -> PackedStringArray:
 	if not passive_grant_id.is_empty():
 		lines.append("PASSIVE: Unlocks / Upgrades %s" % String(passive_grant_id).replace("_", " ").capitalize())
 	if not infusion_element.is_empty():
-		lines.append("INFUSION: Imbues Sword with %s" % String(infusion_element).capitalize())
+		var elem_name := ComboFinisherRegistry.get_element_display_name(infusion_element)
+		lines.append("ELEMENT UNLOCK: Imbues attacks & Combo 3 with %s" % elem_name)
+	if not required_element.is_empty():
+		var req_name := ComboFinisherRegistry.get_element_display_name(required_element)
+		lines.append("ENHANCES: %s" % req_name)
+	if not finisher_grant_id.is_empty():
+		lines.append("COMBO 3 FINISHER: %s" % ComboFinisherRegistry.get_display_name(finisher_grant_id))
 	if not trigger_effect_summary.is_empty():
 		for raw_line in trigger_effect_summary.split("\n", false):
 			lines.append(raw_line.strip_edges())

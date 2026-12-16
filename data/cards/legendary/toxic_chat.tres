@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://core/resources/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"toxic_chat"
+title = "Toxic Chat"
+rarity = 2
+flavor_text = "All-chat diff. Instant chat restriction."
+max_stacks = 1
+infusion_element = &"poison"
+trigger_effect_summary = "Attacks apply Poison & Combo 3 unleashes Venom Rend. Unlocks Poison enhancement cards."

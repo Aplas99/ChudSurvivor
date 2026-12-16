@@ -14,6 +14,8 @@ signal died
 ## Additive armor rating converted via K / (K + Armor). Every +1 Armor = +1% EHP when K = 100.
 @export var armor: float = 0.0
 @export var armor_constant: float = 100.0
+## Passive percentage HP regeneration per second (e.g. 0.015 = 1.5% Max HP/s).
+@export var hp_regen_percent: float = 0.0
 
 ## Product of all multiplicative % damage reduction sources: prod(1.0 - dr_i).
 var damage_reduction_multiplier: float = 1.0
@@ -25,6 +27,18 @@ func _ready() -> void:
 	current_health = max_health
 	if hurtbox:
 		hurtbox.hurt.connect(_on_hurt)
+
+
+func _physics_process(delta: float) -> void:
+	if is_dead() or hp_regen_percent <= 0.0 or current_health >= max_health:
+		return
+	var regen_amount := get_hp_regen_per_second() * delta
+	if regen_amount > 0.0:
+		heal(regen_amount)
+
+
+func get_hp_regen_per_second() -> float:
+	return max_health * maxf(hp_regen_percent, 0.0)
 
 
 func is_dead() -> bool:

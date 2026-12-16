@@ -34,7 +34,6 @@ static func spawn(
 	portal.radius = portal_radius
 	parent.add_child(portal)
 	portal.global_position = at + Vector3(0.0, 0.04, 0.0)
-	AudioManager.play_sfx_at(portal, &"portal_open", portal.global_position)
 	return portal
 
 

@@ -79,12 +79,12 @@ func _get_radius() -> float:
 
 
 func _get_pulse_damage() -> float:
-	var pwr := player.cards.passive_power_multiplier if (player and player.cards) else 1.0
+	var pwr := player.cards.get_effective_passive_power() if (player and player.cards) else 1.0
 	return (BASE_PULSE_DAMAGE + float(level - 1) * 2.5) * pwr
 
 
 func _get_burn_dps() -> float:
-	var pwr := player.cards.passive_power_multiplier if (player and player.cards) else 1.0
+	var pwr := player.cards.get_effective_passive_power() if (player and player.cards) else 1.0
 	return (BASE_BURN_DPS + float(level - 1) * 2.0) * pwr
 
 

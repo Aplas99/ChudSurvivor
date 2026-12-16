@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://dm2r8q7kwbvbu" path="res://core/resources/weapon_data.gd" id="1_weapon"]
 [ext_resource type="Script" uid="uid://8bwf5ni27hk5" path="res://core/resources/attack_data.gd" id="2_attack"]
 [ext_resource type="Script" uid="uid://gss5ghwx6uvu" path="res://vfx/slash/slash_data.gd" id="3_slash"]
-[ext_resource type="Script" uid="uid://b0ssdaonbalwi" path="res://vfx/electric/electric_finisher_vfx_data.gd" id="4_electric_vfx"]
 
 [sub_resource type="Resource" id="Slash_1"]
 script = ExtResource("3_slash")
@@ -66,10 +65,6 @@ hit_stop = 0.05
 screen_shake = 0.35
 impact_size = 1.1
 
-[sub_resource type="Gradient" id="Gradient_electric_slash"]
-offsets = PackedFloat32Array(0, 0.28, 0.65, 1)
-colors = PackedColorArray(0.278, 0.2, 0.769, 0, 0.369, 0.69, 1, 0.85, 0.639, 0.863, 1, 0.98, 1, 1, 1, 1)
-
 [sub_resource type="Resource" id="Slash_3"]
 script = ExtResource("3_slash")
 rotation_degrees = Vector3(0, 0, 12)
@@ -80,16 +75,7 @@ arc_outer_radius = 1.85
 sweep_frames = 5
 hold_frames = 5
 erode_frames = 16
-gradient = SubResource("Gradient_electric_slash")
 tail_length = 0.88
-
-[sub_resource type="Resource" id="ElectricFinisherVfx_3"]
-script = ExtResource("4_electric_vfx")
-ring_radius = 3.2
-scorch_radius = 1.6
-spark_count = 52
-intensity_scale = 1.25
-trigger_screen_shake = 0.42
 
 [sub_resource type="Resource" id="Attack_3"]
 script = ExtResource("2_attack")
@@ -101,12 +87,12 @@ active_frames = 9
 recovery_frames = 40
 chain_frame = 64
 cancel_frame = 60
+dodge_cancel_any_frame = true
 animation_fit = 1
 clip_contact_time = 0.583
 fade_in_frames = 4
 fade_out_frames = 10
 slash = SubResource("Slash_3")
-vfx = SubResource("ElectricFinisherVfx_3")
 swing_sfx = &"sword_swing_heavy"
 hit_sfx = &"hit_heavy"
 hitbox_offset = Vector3(0, 1.05, 1.35)
@@ -119,10 +105,9 @@ use_weighty_pacing = true
 windup_camera_zoom = -0.45
 impact_camera_punch = 0.32
 is_heavy_finisher = true
-status_element = &"lightning"
-status_amount = 50.0
 
 [resource]
 script = ExtResource("1_weapon")
+base_damage = 12.0
 combo_attacks = Array[ExtResource("2_attack")]([SubResource("Attack_1"), SubResource("Attack_2"), SubResource("Attack_3")])
 weapon_tags = Array[StringName]([&"sword", &"melee"])

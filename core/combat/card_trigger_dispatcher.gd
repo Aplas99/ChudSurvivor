@@ -24,6 +24,21 @@ static func on_perfect_dodge(
 	if lightning_stacks > 0:
 		_trigger_perfect_dodge_lightning(player, loadout, lightning_stacks)
 
+	# NOTHING PERSONNEL (Perfect-Dodge Instant Finisher):
+	# Primes the player's next LMB attack to jump straight to Combo 3 Finisher.
+	if loadout.get_trigger_effect_stacks(&"perfect_dodge_finisher") > 0:
+		if player is Player3D:
+			(player as Player3D).next_attack_is_finisher = true
+		var fx_parent := player.get_tree().current_scene if player.get_tree().current_scene else player.get_tree().root
+		if fx_parent:
+			PulseIndicator3D.spawn(
+				fx_parent,
+				player.global_position + Vector3(0.0, 1.55, 0.0),
+				Color(1.0, 0.85, 0.3, 1.0),
+				"FINISHER READY!",
+				1.25
+			)
+
 
 static func on_parry(
 		player: Node3D,
@@ -40,18 +55,59 @@ static func on_parry(
 
 
 static func on_attack_hit(
-		_player: Node3D,
-		_loadout: CardLoadoutComponent,
-		_target: Node,
-		_damage_dealt: float
+		player: Node3D,
+		loadout: CardLoadoutComponent,
+		target: Node,
+		damage_dealt: float
 ) -> void:
-	pass
+	if player == null or loadout == null or not player.is_inside_tree():
+		return
+	if not (target is Node3D) or damage_dealt <= 0.0:
+		return
+
+	# Lightning infusion + bonus_lightning_bounces (from Mr. Electric + High Voltage / Stormcaller):
+	# Normal combo & dash hits arc lightning to nearby enemies, applying Shock & detonating Plasma.
+	# (Combo 3 ElectricFinisherVfxData already handles its own heavy chain bounces.)
+	if loadout.weapon_infusion == &"lightning" and loadout.bonus_lightning_bounces > 0:
+		var is_heavy_finisher := false
+		if player is Player3D:
+			var cur_atk := (player as Player3D)._current_attack
+			is_heavy_finisher = cur_atk != null and cur_atk.is_heavy_finisher
+		if not is_heavy_finisher:
+			var target_3d := target as Node3D
+			var exclude: Dictionary[int, bool] = {target_3d.get_instance_id(): true}
+			var chain_targets := _find_chain_targets(player, target_3d, 4.5, loadout.bonus_lightning_bounces, exclude)
+			if not chain_targets.is_empty():
+				var fx_parent := player.get_tree().current_scene if player.get_tree().current_scene else player.get_tree().root
+				var p_time := TimeScaleComponent.find(player)
+				AudioManager.play_sfx_at(player, &"electric_chain", target_3d.global_position)
+				if fx_parent:
+					ElectricImpact3D.spawn(fx_parent, target_3d.global_position + Vector3(0.0, 1.0, 0.0), target_3d, chain_targets, 0.9, p_time)
+				var bounce_dmg := maxf(damage_dealt * 0.35, 4.0)
+				var bounce_ctx := HitContext.create(player, &"infused_lightning_chain", &"lightning", &"lightning", 1)
+				bounce_ctx.status_element = &"lightning"
+				bounce_ctx.status_amount = 25.0
+				for chained in chain_targets:
+					var chc := chained.get_node_or_null(^"HealthComponent") as HealthComponent
+					if chc and not chc.is_dead():
+						chc.take_damage(bounce_dmg, null)
+						if fx_parent:
+							DamageNumber3D.spawn(fx_parent, chained.global_position + Vector3(0.0, 1.2, 0.0), chc.last_damage_taken, 0.95)
+						ReactionResolver.resolve_hit(player, chained, chc.last_damage_taken, bounce_ctx)
 
 
 static func on_enemy_killed(
 		_player: Node3D,
 		_loadout: CardLoadoutComponent,
 		_enemy: Node
+) -> void:
+	pass
+
+
+static func on_combo3_finisher(
+		_player: Node3D,
+		_loadout: CardLoadoutComponent,
+		_impact_pos: Vector3
 ) -> void:
 	pass
 

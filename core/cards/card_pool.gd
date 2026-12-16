@@ -29,6 +29,10 @@ const DEFAULT_ADVANCED_PATHS: PackedStringArray = [
 	"res://data/cards/advanced/ultra_instinct.tres",
 	"res://data/cards/advanced/aura_farming.tres",
 	"res://data/cards/advanced/parry_pilled.tres",
+	"res://data/cards/advanced/stormcaller.tres",
+	"res://data/cards/advanced/glacial_cleave.tres",
+	"res://data/cards/advanced/cinder_slam.tres",
+	"res://data/cards/advanced/venom_rend.tres",
 ]
 
 const DEFAULT_LEGENDARY_PATHS: PackedStringArray = [
@@ -37,6 +41,13 @@ const DEFAULT_LEGENDARY_PATHS: PackedStringArray = [
 	"res://data/cards/legendary/main_character_syndrome.tres",
 	"res://data/cards/legendary/thunder_step.tres",
 	"res://data/cards/legendary/crash_out.tres",
+	"res://data/cards/legendary/instant_transmission.tres",
+	"res://data/cards/legendary/flow_state.tres",
+	"res://data/cards/legendary/exponential_gains.tres",
+	"res://data/cards/legendary/mr_electric.tres",
+	"res://data/cards/legendary/let_him_cook.tres",
+	"res://data/cards/legendary/cold_shoulder.tres",
+	"res://data/cards/legendary/toxic_chat.tres",
 ]
 
 # --- RED CARDS (Game-Breaking Section) ---
@@ -44,6 +55,7 @@ const DEFAULT_LEGENDARY_PATHS: PackedStringArray = [
 const DEFAULT_RED_PATHS: PackedStringArray = [
 	"res://data/cards/red/brainrot_overclock.tres",
 	"res://data/cards/red/infinite_copium.tres",
+	"res://data/cards/red/billion_must_crit.tres",
 ]
 
 const RARITY_DIRECTORIES: Dictionary[int, String] = {
@@ -128,7 +140,8 @@ func roll_draft(
 		allow_red: bool = true,
 		owned_passives: Dictionary = {},
 		max_passive_slots: int = 2,
-		guarantee_passive_unlock: bool = false
+		guarantee_passive_unlock: bool = false,
+		owned_elements: Dictionary = {}
 ) -> Array[CardData]:
 	var chosen: Array[CardData] = []
 	var chosen_ids: Dictionary[StringName, bool] = {}
@@ -139,7 +152,7 @@ func roll_draft(
 		var passive_candidates: Array[CardData] = []
 		for card in get_all_cards():
 			if card != null and not card.passive_grant_id.is_empty():
-				if _is_card_eligible(card, owned_stacks, chosen_ids, owned_passives, max_passive_slots):
+				if _is_card_eligible(card, owned_stacks, chosen_ids, owned_passives, max_passive_slots, owned_elements):
 					passive_candidates.append(card)
 		if not passive_candidates.is_empty():
 			var idx := draft_rng.randi_range(0, passive_candidates.size() - 1) if draft_rng else (randi() % passive_candidates.size())
@@ -148,10 +161,10 @@ func roll_draft(
 			chosen_ids[_card_key(picked_passive)] = true
 
 	while chosen.size() < count:
-		var rarity := _roll_available_rarity(owned_stacks, chosen_ids, allow_red, owned_passives, max_passive_slots)
+		var rarity := _roll_available_rarity(owned_stacks, chosen_ids, allow_red, owned_passives, max_passive_slots, owned_elements)
 		if rarity < 0:
 			break
-		var candidates := _eligible_in_bucket(get_bucket(rarity), owned_stacks, chosen_ids, owned_passives, max_passive_slots)
+		var candidates := _eligible_in_bucket(get_bucket(rarity), owned_stacks, chosen_ids, owned_passives, max_passive_slots, owned_elements)
 		if candidates.is_empty():
 			break
 		# Prefer cards not shown in the immediately previous draft (Managed Rotation)
@@ -195,7 +208,8 @@ func _roll_available_rarity(
 		chosen_ids: Dictionary[StringName, bool],
 		allow_red: bool,
 		owned_passives: Dictionary,
-		max_passive_slots: int
+		max_passive_slots: int,
+		owned_elements: Dictionary = {}
 ) -> int:
 	var available: Array[int] = []
 	var weights: Array[float] = []
@@ -216,7 +230,7 @@ func _roll_available_rarity(
 			w = red_pity.get_boosted_value(w, red_pity_increment)
 		if w <= 0.0:
 			continue
-		if _eligible_in_bucket(get_bucket(rarity_val), owned_stacks, chosen_ids, owned_passives, max_passive_slots).is_empty():
+		if _eligible_in_bucket(get_bucket(rarity_val), owned_stacks, chosen_ids, owned_passives, max_passive_slots, owned_elements).is_empty():
 			continue
 		available.append(rarity_val)
 		weights.append(w)
@@ -239,11 +253,12 @@ func _eligible_in_bucket(
 		owned_stacks: Dictionary,
 		chosen_ids: Dictionary[StringName, bool],
 		owned_passives: Dictionary = {},
-		max_passive_slots: int = 2
+		max_passive_slots: int = 2,
+		owned_elements: Dictionary = {}
 ) -> Array[CardData]:
 	var result: Array[CardData] = []
 	for card in bucket:
-		if _is_card_eligible(card, owned_stacks, chosen_ids, owned_passives, max_passive_slots):
+		if _is_card_eligible(card, owned_stacks, chosen_ids, owned_passives, max_passive_slots, owned_elements):
 			result.append(card)
 	return result
 
@@ -253,7 +268,8 @@ func _is_card_eligible(
 		owned_stacks: Dictionary,
 		chosen_ids: Dictionary[StringName, bool],
 		owned_passives: Dictionary,
-		max_passive_slots: int
+		max_passive_slots: int,
+		owned_elements: Dictionary = {}
 ) -> bool:
 	if card == null:
 		return false
@@ -263,6 +279,8 @@ func _is_card_eligible(
 	if card.max_stacks > 0 and int(owned_stacks.get(key, 0)) >= card.max_stacks:
 		return false
 	if not card.required_passive_id.is_empty() and int(owned_passives.get(card.required_passive_id, 0)) <= 0:
+		return false
+	if not card.required_element.is_empty() and not owned_elements.has(card.required_element):
 		return false
 	if not card.passive_grant_id.is_empty():
 		var already_has := int(owned_passives.get(card.passive_grant_id, 0)) > 0

@@ -76,6 +76,8 @@ static func _apply_status_from_context(attacker: Node, status: StatusEffectCompo
 			status.apply_chill(amount)
 		&"fire":
 			status.apply_burn(maxi(1, roundi(amount)), 6.0, StatusEffectComponent.BURN_BASE_DURATION, attacker)
+		&"poison":
+			status.apply_poison(maxi(1, roundi(amount)), 7.0, StatusEffectComponent.POISON_BASE_DURATION, attacker)
 		&"lightning":
 			status.apply_shock(maxi(1, roundi(amount / 25.0)))
 
